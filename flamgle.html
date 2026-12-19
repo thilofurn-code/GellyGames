@@ -1,0 +1,861 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>:root{color-scheme:light}html,body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style>
+<title>Flamgle</title>
+<meta name="claude:search" content="Flamgle is a daily-style guessing game. A flame is shown on screen and you guess its color temperature in Kelvin, Celsius or Fahrenheit using a color chart for clues. Each digit of your guess turns green, yellow or gray like Wordle. Four difficulty modes (easy, normal, hard, extreme), random, daily and seeded runs, stats, and many settings.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: one play column (flame, color chart, guess grid, keypad) beside a control column (mode, run, results). Dark ink-blue ground so the flame color is the brightest thing on screen. */
+:root{
+  --bg:#0b1020; --surface:#121936; --surface-2:#1b2448; --line:#2b3662;
+  --fg:#eaeefb; --muted:#97a3cc; --accent:#ff9440; --accent-fg:#1d0f03;
+  --good:#35c487; --good-fg:#04150d; --warm:#f0c34a; --warm-fg:#1e1602;
+  --cold:#2a3359; --cold-fg:#c3ccee; --wax:#d9d0c0; --shadow:rgba(2,4,14,.55);
+  --f-display:'Space Grotesk',system-ui,sans-serif;
+  --f-body:'Inter',system-ui,sans-serif;
+  --f-mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#eef1f8; --surface:#ffffff; --surface-2:#e6ebf7; --line:#c9d1e8;
+    --fg:#121936; --muted:#58648f; --accent:#d9600b; --accent-fg:#ffffff;
+    --good:#2bb27a; --good-fg:#04150d; --warm:#e8b82a; --warm-fg:#1e1602;
+    --cold:#dde3f3; --cold-fg:#46507a; --wax:#cfc6b4; --shadow:rgba(20,30,70,.18);
+    color-scheme:light;
+  }
+}
+:root[data-theme="light"]{
+  --bg:#eef1f8; --surface:#ffffff; --surface-2:#e6ebf7; --line:#c9d1e8;
+  --fg:#121936; --muted:#58648f; --accent:#d9600b; --accent-fg:#ffffff;
+  --good:#2bb27a; --good-fg:#04150d; --warm:#e8b82a; --warm-fg:#1e1602;
+  --cold:#dde3f3; --cold-fg:#46507a; --wax:#cfc6b4; --shadow:rgba(20,30,70,.18);
+  color-scheme:light;
+}
+:root.hc{ --good:#3d9bff; --good-fg:#031528; --warm:#ffa23a; --warm-fg:#241100; }
+
+*{box-sizing:border-box}
+body{
+  background:var(--bg); color:var(--fg);
+  font:15px/1.45 var(--f-body);
+  padding-block:10px 48px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.wrap{max-width:980px;margin:0 auto}
+
+/* header */
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:6px 14px}
+.brand{display:flex;align-items:center;gap:10px;font:700 27px/1 var(--f-display);font-style:italic;letter-spacing:-.02em}
+.logo{width:34px;height:34px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);display:grid;place-items:center}
+.top-actions{display:flex;gap:8px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 14px;font-weight:600;min-height:40px}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--accent);color:var(--accent-fg);border-color:transparent}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn.small{padding:6px 10px;min-height:32px;font-size:13px}
+
+/* layout */
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);gap:22px;align-items:start}
+.play{width:100%;max-width:470px;justify-self:center;display:flex;flex-direction:column;gap:14px;min-width:0}
+.side{display:flex;flex-direction:column;gap:14px;min-width:0}
+@media (max-width:860px){ .layout{grid-template-columns:minmax(0,1fr)} .side{max-width:470px;width:100%;justify-self:center} }
+
+/* HUD */
+.hud{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.lbl{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.big{display:block;font:700 34px/1.05 var(--f-display);letter-spacing:-.02em}
+.sub{display:block;font-size:12px;color:var(--muted)}
+.hud-count{text-align:right}
+.seedbtn{background:none;border:0;padding:0;font:500 12px var(--f-mono);color:var(--muted);text-decoration:underline dotted;text-underline-offset:3px}
+.seedbtn:hover{color:var(--fg)}
+
+/* flame stage */
+.stage{
+  border:1px solid var(--line);border-radius:18px;padding:14px 14px 12px;
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 62%, color-mix(in srgb, var(--flame,#ff9440) 24%, transparent), transparent 72%),
+    var(--surface);
+  display:flex;flex-direction:column;align-items:center;gap:8px;
+}
+.flame-svg{width:min(190px,56vw);height:auto;display:block}
+.swatch-box{width:100%;height:170px;border-radius:12px;background:var(--flame);border:1px solid var(--line)}
+.tongue{transform-origin:50% 78%;animation:flick 2.6s ease-in-out infinite}
+.tongue.b{animation-duration:3.1s;animation-delay:-.7s}
+.tongue.c{animation-duration:2.2s;animation-delay:-1.4s}
+@keyframes flick{
+  0%,100%{transform:scale(1,1) skewX(0)}
+  25%{transform:scale(.97,1.04) skewX(1.5deg)}
+  55%{transform:scale(1.02,.97) skewX(-1.8deg)}
+  80%{transform:scale(.98,1.03) skewX(1deg)}
+}
+:root.still .tongue{animation:none}
+@media (prefers-reduced-motion: reduce){ .tongue{animation:none} .row.shake{animation:none} }
+.stage-title{margin:0;font:600 16px var(--f-display);text-align:center}
+.stage-hint{margin:0;font-size:12.5px;color:var(--muted);text-align:center}
+
+/* chart */
+.chart{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:10px 0 8px}
+.chart-head{display:flex;justify-content:space-between;padding:0 14px 6px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.track{position:relative;margin:0 26px}
+.pins{position:relative;height:24px}
+.pin{position:absolute;top:2px;transform:translateX(-50%);min-width:20px;height:20px;padding:0 4px;border-radius:10px;font:700 11px/20px var(--f-mono);text-align:center}
+.pin.tier-win,.pin.tier-hot{background:var(--good);color:var(--good-fg)}
+.pin.tier-warm{background:var(--warm);color:var(--warm-fg)}
+.pin.tier-cold{background:var(--cold);color:var(--cold-fg);box-shadow:inset 0 0 0 1px var(--line)}
+.pin.plain{background:var(--surface-2);color:var(--fg);box-shadow:inset 0 0 0 1px var(--line)}
+.pin.answer{background:var(--fg);color:var(--bg)}
+.bar{position:relative;height:26px;border-radius:7px;border:1px solid var(--line)}
+.zone{position:absolute;top:-3px;bottom:-3px;border:2px solid var(--fg);border-radius:5px;pointer-events:none}
+.ticks{position:relative;height:20px;margin-top:3px}
+.tick{position:absolute;top:0;transform:translateX(-50%);font:500 10.5px/1.2 var(--f-mono);color:var(--muted);white-space:nowrap;text-align:center}
+.tick::before{content:"";display:block;width:1px;height:4px;background:var(--line);margin:0 auto 2px}
+.lms{position:relative}
+.lm{position:absolute;transform:translateX(-50%);font-size:10px;color:var(--muted);white-space:nowrap;text-align:center;line-height:1.1}
+.lm::before{content:"";display:block;width:1px;height:var(--h,6px);background:var(--accent);margin:0 auto 1px;opacity:.8}
+
+/* guess grid */
+.grid{display:flex;flex-direction:column;gap:6px}
+.row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr);gap:6px}
+.cell{aspect-ratio:1;border-radius:10px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;font:700 20px var(--f-mono);min-width:0}
+.cell.on{border-color:var(--muted)}
+.cell.typing.on{border-color:var(--accent)}
+.cell.filled{background:var(--surface-2);border-color:var(--line)}
+.cell.tier-win,.cell.tier-hot{background:var(--good);color:var(--good-fg);border-color:transparent}
+.cell.tier-warm{background:var(--warm);color:var(--warm-fg);border-color:transparent}
+.cell.tier-cold{background:var(--cold);color:var(--cold-fg)}
+.cell.unit{font-size:14px;color:var(--muted);background:transparent;border-style:dashed}
+.cell.dir{font-size:22px}
+.cell.sw{border-color:var(--line)}
+.row.shake{animation:shake .32s}
+@keyframes shake{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
+
+/* result */
+.result{border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:14px;display:flex;flex-direction:column;gap:8px}
+.result h2{margin:0;font:700 20px var(--f-display)}
+.result p{margin:0;color:var(--muted)}
+.result .answer{color:var(--fg);font-weight:600}
+.result-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.result textarea{width:100%;min-height:90px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px var(--f-mono);color:var(--fg)}
+
+/* keypad */
+.keypad{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.key{height:50px;border:0;border-radius:10px;background:var(--surface-2);font:600 18px var(--f-mono);box-shadow:0 1px 0 var(--shadow)}
+.key:hover{filter:brightness(1.12)}
+.key:active{transform:translateY(1px)}
+.key.wide{grid-column:span 2}
+.key.go{background:var(--accent);color:var(--accent-fg)}
+.key.unitkey{font-family:var(--f-body);font-size:15px}
+.actions{display:flex;justify-content:center;gap:10px}
+
+/* side panels */
+.panel{border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:14px;display:flex;flex-direction:column;gap:10px}
+.panel h2{margin:0;font:700 17px var(--f-display)}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
+.seg.wrap-seg{grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(78px,1fr))}
+.seg button{border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:8px 4px;font-weight:600;font-size:14px;min-height:38px}
+.seg button[aria-checked="true"]{background:var(--accent);color:var(--accent-fg);border-color:transparent}
+.seg button:hover:not([aria-checked="true"]){background:var(--surface-2)}
+.note{margin:0;font-size:12.5px;color:var(--muted)}
+.field{display:flex;gap:8px}
+.input{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 10px;min-height:38px}
+.switch-row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.switch-row .t{font-weight:600}
+.switch{position:relative;flex:none;width:44px;height:26px}
+.switch input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.switch span{position:absolute;inset:0;border-radius:13px;background:var(--cold);border:1px solid var(--line);transition:background .15s}
+.switch span::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--fg);transition:transform .15s}
+.switch input:checked + span{background:var(--accent)}
+.switch input:checked + span::after{transform:translateX(18px);background:var(--accent-fg)}
+.switch input:focus-visible + span{outline:2px solid var(--accent);outline-offset:2px}
+.times{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.times li{display:flex;justify-content:space-between;gap:10px;font-size:13px;border-top:1px solid var(--line);padding-top:6px}
+.times li:first-child{border-top:0;padding-top:0}
+.times .w{color:var(--good);font-weight:600}
+.times .l{color:var(--muted);font-weight:600}
+
+/* modal */
+.overlay{position:fixed;inset:0;z-index:50;background:rgba(5,8,22,.66);display:flex;align-items:flex-start;justify-content:center;
+  padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));overflow-y:auto}
+.modal{width:100%;max-width:540px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:18px;margin-block:auto;display:flex;flex-direction:column;gap:14px}
+.modal-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.modal-head h2{margin:0;font:700 22px var(--f-display)}
+.group{display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
+.group h3{margin:0;font:600 12px var(--f-body);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.two label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.rangeline{display:flex;align-items:center;gap:10px}
+.rangeline input[type=range]{flex:1;min-width:0;accent-color:var(--accent)}
+.rangeline .val{min-width:56px;text-align:right;font:600 14px var(--f-mono)}
+.help p{margin:0 0 8px}
+.help ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
+.legend{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.legend .cell{width:34px;height:34px;aspect-ratio:auto;font-size:15px}
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
+.stats-grid .n{font:700 26px var(--f-display)}
+.stats-grid .t{font-size:11px;color:var(--muted)}
+.dist{display:flex;flex-direction:column;gap:5px}
+.dist-row{display:grid;grid-template-columns:18px 1fr;gap:8px;align-items:center;font:600 13px var(--f-mono)}
+.dist-bar{background:var(--cold);color:var(--cold-fg);border-radius:4px;padding:1px 6px;min-width:22px;font-size:12px;text-align:right}
+.dist-bar.hl{background:var(--accent);color:var(--accent-fg)}
+
+.toast{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;font-size:14px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:60;max-width:calc(100vw - 32px);text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+
+</head><body>
+<a href="index.html" style="display:inline-flex;align-items:center;gap:6px;margin:8px 14px;padding:8px 16px;border-radius:999px;background:#6b4df0;color:#fff;font:700 14px system-ui,sans-serif;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.3)">&#127968; GellyGames Hub</a>
+<div class="wrap">
+<header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 2c1.6 3.2 5 5.6 5 10a5 5 0 0 1-10 0c0-2 1-3.4 2-4.6.3 1.4 1 2.2 1.8 2.6C10.2 7 10.6 4.4 12 2z" fill="var(--accent)"/></svg>
+      </span>
+      Flamgle
+    </div>
+    <div class="top-actions">
+      <button class="btn" id="btnHelp" aria-label="How to play">?</button>
+      <button class="btn" id="btnStats">Stats</button>
+      <button class="btn" id="btnSettings">Settings</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="play" aria-label="Game">
+      <div class="hud">
+        <div id="hudTime">
+          <span class="lbl">Time</span>
+          <span class="big mono" id="clock">0:00.00</span>
+          <span class="sub" id="bestTime">No best yet</span>
+        </div>
+        <div class="hud-count">
+          <span class="lbl">Guesses</span>
+          <span class="big" id="count">0 / 6</span>
+          <button class="seedbtn" id="seedBtn" title="Copy seed"></button>
+        </div>
+      </div>
+
+      <div class="stage" id="stage">
+        <div id="flameHost"></div>
+        <h1 class="stage-title">What temperature is this flame?</h1>
+        <p class="stage-hint" id="stageHint"></p>
+      </div>
+
+      <div class="chart" id="chart">
+        <div class="chart-head"><span>Flame color chart</span><span id="chartUnit">K</span></div>
+        <div class="track" id="track">
+          <div class="pins" id="pins"></div>
+          <div class="bar" id="bar" role="img" aria-label="Color chart"></div>
+          <div class="ticks" id="ticks"></div>
+          <div class="lms" id="lms"></div>
+        </div>
+      </div>
+
+      <div class="grid" id="grid" aria-label="Your guesses"></div>
+
+      <div id="result" hidden></div>
+
+      <div class="keypad" id="keypad">
+        <button class="key" data-k="1">1</button><button class="key" data-k="2">2</button><button class="key" data-k="3">3</button><button class="key" data-k="4">4</button><button class="key" data-k="5">5</button>
+        <button class="key" data-k="6">6</button><button class="key" data-k="7">7</button><button class="key" data-k="8">8</button><button class="key" data-k="9">9</button><button class="key" data-k="0">0</button>
+        <button class="key wide unitkey" id="unitKey" aria-label="Change unit"></button>
+        <button class="key" data-k="back" aria-label="Delete">&#9003;</button>
+        <button class="key wide go" data-k="enter" aria-label="Submit guess">Guess</button>
+      </div>
+      <div class="actions">
+        <button class="btn" id="btnGiveUp">Give up</button>
+        <button class="btn" id="btnRestart">Restart</button>
+      </div>
+    </section>
+
+    <aside class="side" aria-label="Game options">
+      <div class="panel">
+        <h2>Mode</h2>
+        <div class="seg" id="modeSeg" role="radiogroup" aria-label="Difficulty">
+          <button role="radio" data-mode="easy">Easy</button>
+          <button role="radio" data-mode="normal">Normal</button>
+          <button role="radio" data-mode="hard">Hard</button>
+          <button role="radio" data-mode="extreme">Extreme</button>
+        </div>
+        <p class="note" id="modeNote"></p>
+
+        <h2>Run</h2>
+        <div class="seg" id="runSeg" role="radiogroup" aria-label="Run type">
+          <button role="radio" data-run="random">Random</button>
+          <button role="radio" data-run="daily">Daily</button>
+          <button role="radio" data-run="seed">Seed</button>
+        </div>
+        <div class="field" id="seedField" hidden>
+          <input class="input" id="seedInput" type="text" maxlength="24" placeholder="Type any seed" aria-label="Seed" autocomplete="off" spellcheck="false">
+          <button class="btn" id="seedGo">Go</button>
+        </div>
+        <p class="note" id="runNote"></p>
+
+        <div class="switch-row">
+          <div><div class="t">Practice mode</div><p class="note">Unlimited guesses, no clock. Nothing is saved to stats.</p></div>
+          <label class="switch"><input type="checkbox" id="practice" aria-label="Practice mode"><span></span></label>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Times</h2>
+        <ul class="times" id="times"></ul>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-head"><h2 id="modalTitle"></h2><button class="btn small" id="modalClose">Close</button></div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+'use strict';
+var $=function(s,r){return (r||document).querySelector(s)};
+var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+var LS={
+  get:function(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
+  set:function(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+};
+
+/* ---------- config ---------- */
+var PRESETS={
+  easy:   {guesses:8,tol:8,  chart:'full',landmarks:true, pins:true, swatch:true, arrows:true, closeness:true, digitsHint:true},
+  normal: {guesses:6,tol:6,  chart:'full',landmarks:false,pins:true, swatch:true, arrows:true, closeness:true, digitsHint:true},
+  hard:   {guesses:5,tol:4,  chart:'half',landmarks:false,pins:false,swatch:false,arrows:true, closeness:true, digitsHint:false},
+  extreme:{guesses:4,tol:3,  chart:'ends',landmarks:false,pins:false,swatch:false,arrows:false,closeness:true, digitsHint:false}
+};
+var MODE_NAMES={easy:'Easy',normal:'Normal',hard:'Hard',extreme:'Extreme',custom:'Custom'};
+var MODE_NOTES={
+  easy:'8 guesses and a wide win zone. Digit colors, arrows, landmarks on the chart, and a hint for how many digits the answer has.',
+  normal:'6 guesses. Digit colors, arrows, a labelled chart, and your guesses pinned on it.',
+  hard:'5 guesses. Digit colors and arrows, but fewer chart labels, no pins and no color preview.',
+  extreme:'4 guesses. Digit colors only: no arrows and just the two end labels on the chart.',
+  custom:'Your own mix of guesses and hints from Settings.'
+};
+var RANGES={embers:[800,3000],classic:[1000,10000],wide:[800,15000]};
+var LANDMARKS=[
+  {k:1000,n:'Glowing coals'},{k:1850,n:'Candle'},{k:2700,n:'Warm bulb'},{k:3200,n:'Studio lamp'},
+  {k:5772,n:'The Sun'},{k:10000,n:'Blue sky'},{k:12000,n:'Bright star'}
+];
+var STRUCT={guesses:1,tol:1,min:1,max:1,scale:1,round:1};
+var UNITS={K:'K',C:'\u00B0C',F:'\u00B0F'};
+var DEFAULTS={mode:'normal',unit:'K',min:1000,max:10000,scale:'log',round:100,
+  flame:'candle',flicker:true,timer:true,theme:'system',hc:false,run:'random',seed:'',practice:false};
+var S=Object.assign({},DEFAULTS,PRESETS.normal,LS.get('flamgle.settings.v2',{}));
+(function sanitize(){
+  S.guesses=clampInt(S.guesses,1,10,6);
+  S.tol=Math.min(15,Math.max(1,+S.tol||5));
+  S.min=clampInt(S.min,500,20000,1000); S.max=clampInt(S.max,600,30000,10000);
+  if(S.max<S.min*1.5){S.min=DEFAULTS.min;S.max=DEFAULTS.max}
+  if(!UNITS[S.unit])S.unit='K';
+  S.round=[50,100,250].indexOf(+S.round)>=0?+S.round:100;
+})();
+function clampInt(v,a,b,d){v=Math.round(+v);return isFinite(v)?Math.min(b,Math.max(a,v)):d}
+
+var ST=Object.assign({played:0,won:0,streak:0,max:0,dist:{},bestMs:0,daily:{}},LS.get('flamgle.stats',{}));
+var HIST=LS.get('flamgle.history',[]);
+function saveS(){LS.set('flamgle.settings.v2',S)}
+
+/* ---------- units, colors ---------- */
+function toK(v,u){return u==='C'?v+273.15:u==='F'?(v-32)*5/9+273.15:v}
+function fromK(k,u){return u==='C'?k-273.15:u==='F'?(k-273.15)*9/5+32:k}
+function fmt(n){return Math.round(n).toLocaleString('en-US')}
+function bb(k){
+  var t=k/100,r,g,b;
+  if(t<=66){r=255;g=99.4708025861*Math.log(t)-161.1195681661}
+  else{r=329.698727446*Math.pow(t-60,-0.1332047592);g=288.1221695283*Math.pow(t-60,-0.0755148492)}
+  if(t>=66)b=255;else if(t<=19)b=0;else b=138.5177312231*Math.log(t-10)-305.0447927307;
+  return [r,g,b].map(function(v){return Math.max(0,Math.min(255,Math.round(v)))});
+}
+function css(c){return 'rgb('+c.join(',')+')'}
+function mixWhite(c,a){return c.map(function(v){return Math.round(v+(255-v)*a)})}
+
+/* ---------- seeded random ---------- */
+function xmur3(str){var h=1779033703^str.length;for(var i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}
+  return function(){h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);return(h^=h>>>16)>>>0}}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function randCode(){var a='ABCDEFGHJKLMNPQRSTUVWXYZ',s='';for(var i=0;i<6;i++)s+=a[Math.floor(Math.random()*a.length)];return s}
+function dateKey(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function pickTarget(seed,C){
+  var rnd=mulberry32(xmur3(seed+'|'+C.min+'|'+C.max+'|'+C.scale+'|'+C.round)());
+  var p=0.04+0.92*rnd();
+  var k=C.scale==='log'?C.min*Math.pow(C.max/C.min,p):C.min+p*(C.max-C.min);
+  k=Math.round(k/C.round)*C.round;
+  return Math.min(C.max,Math.max(C.min,k));
+}
+function pos(k,C){return C.scale==='log'?Math.log(k/C.min)/Math.log(C.max/C.min):(k-C.min)/(C.max-C.min)}
+
+/* ---------- game state ---------- */
+var G=null,timerId=0,modal=null,needsRestart=false;
+
+function detectMode(){
+  var names=Object.keys(PRESETS);
+  for(var i=0;i<names.length;i++){
+    var p=PRESETS[names[i]],ok=true;
+    for(var key in p){if(S[key]!==p[key]){ok=false;break}}
+    if(ok)return names[i];
+  }
+  return 'custom';
+}
+function applyPreset(m){var p=PRESETS[m];for(var k in p)S[k]=p[k];S.mode=m}
+
+function newGame(){
+  clearInterval(timerId);
+  var seed;
+  if(S.run==='daily')seed='daily-'+dateKey();
+  else if(S.run==='seed'){
+    seed=(S.seed||'').trim();
+    if(!seed){seed=randCode();S.seed=seed;saveS()}
+  } else seed=randCode();
+  var C={min:S.min,max:S.max,scale:S.scale,round:S.round,tol:S.tol,guesses:S.guesses,mode:S.mode,run:S.run,practice:S.practice,day:dateKey()};
+  G={cfg:C,seed:seed,target:pickTarget(seed,C),guesses:[],status:'playing',input:'',t0:0,t1:0};
+  renderAll();
+}
+function canInput(){return G&&G.status==='playing'&&!modal}
+function startClock(){
+  G.t0=performance.now();
+  if(!G.cfg.practice){timerId=setInterval(tickClock,47)}
+}
+function tickClock(){if(G&&G.t0&&G.status==='playing')renderClock(performance.now()-G.t0)}
+function press(d){
+  if(!canInput()||G.input.length>=5)return;
+  if(!G.t0)startClock();
+  G.input+=d;renderGrid();
+}
+function back(){if(!canInput()||!G.input)return;G.input=G.input.slice(0,-1);renderGrid()}
+function submit(){
+  if(!canInput())return;
+  var C=G.cfg;
+  if(!G.input){toast('Type a temperature first');return}
+  var k=toK(+G.input,S.unit),eps=1.5;
+  if(k<C.min-eps||k>C.max+eps){
+    toast('Pick a temperature from '+fmt(fromK(C.min,S.unit))+' to '+fmt(fromK(C.max,S.unit))+' '+UNITS[S.unit]);
+    var r=$('.row.typing');if(r){r.classList.remove('shake');void r.offsetWidth;r.classList.add('shake')}
+    return;
+  }
+  k=Math.min(C.max,Math.max(C.min,k));
+  var a=Math.abs(k-G.target)/G.target*100;
+  var tier=a<=C.tol?'win':a<=C.tol*2?'hot':a<=C.tol*5?'warm':'cold';
+  G.guesses.push({k:k,tier:tier,dir:k<G.target?'up':'down'});
+  G.input='';
+  if(tier==='win')finish('won');
+  else if(!C.practice&&G.guesses.length>=C.guesses)finish('lost');
+  renderAll();
+}
+function finish(status){
+  G.status=status;G.t1=performance.now();clearInterval(timerId);
+  var C=G.cfg;
+  if(C.practice||(status==='lost'&&!G.guesses.length))return;
+  var counted=true;
+  if(C.run==='daily'){if(ST.daily[C.day])counted=false;else ST.daily[C.day]=1}
+  if(!counted)return;
+  var won=status==='won',n=G.guesses.length,ms=G.t0?Math.round(G.t1-G.t0):0;
+  ST.played++;
+  if(won){ST.won++;ST.streak++;ST.max=Math.max(ST.max,ST.streak);ST.dist[n]=(ST.dist[n]||0)+1;
+    if(ms&&(!ST.bestMs||ms<ST.bestMs))ST.bestMs=ms}
+  else ST.streak=0;
+  HIST.unshift({won:won,n:n,max:C.guesses,ms:ms,mode:C.mode,run:C.run,k:G.target});
+  HIST=HIST.slice(0,12);
+  LS.set('flamgle.stats',ST);LS.set('flamgle.history',HIST);
+}
+
+/* ---------- rendering ---------- */
+function renderAll(){applyTheme();renderHud();renderStage();renderChart();renderGrid();renderSide();renderResult()}
+function applyTheme(){
+  var r=document.documentElement;
+  if(S.theme==='system')r.removeAttribute('data-theme');else r.setAttribute('data-theme',S.theme);
+  r.classList.toggle('hc',!!S.hc);
+  r.classList.toggle('still',!S.flicker);
+}
+function fmtClock(ms){
+  var cs=Math.floor(ms/10)%100,s=Math.floor(ms/1000)%60,m=Math.floor(ms/60000);
+  return m+':'+String(s).padStart(2,'0')+'.'+String(cs).padStart(2,'0');
+}
+function renderClock(ms){$('#clock').textContent=fmtClock(ms)}
+function renderHud(){
+  var C=G.cfg,showT=S.timer&&!C.practice;
+  $('#hudTime').style.visibility=showT?'visible':'hidden';
+  if(G.t0&&G.t1)renderClock(G.t1-G.t0);else if(!G.t0)renderClock(0);
+  $('#bestTime').textContent=ST.bestMs?'Best '+fmtClock(ST.bestMs):'No best yet';
+  $('#count').textContent=G.guesses.length+' / '+(C.practice?'\u221E':C.guesses);
+  $('#seedBtn').textContent=C.run==='daily'?C.day:G.seed;
+}
+function renderStage(){
+  var c=bb(G.target),core=mixWhite(c,.62),st=$('#stage');
+  st.style.setProperty('--flame',css(c));
+  st.style.setProperty('--flame-core',css(core));
+  var host=$('#flameHost');
+  if(S.flame==='swatch'){host.innerHTML='<div class="swatch-box" role="img" aria-label="Flame color sample"></div>'}
+  else if(S.flame==='bonfire'){host.innerHTML=BONFIRE}
+  else host.innerHTML=CANDLE;
+  var C=G.cfg;
+  var dn=String(Math.round(fromK(G.target,S.unit))).length;
+  $('#stageHint').textContent='Win zone \u00B1'+C.tol+'% \u00B7 range '+fmt(fromK(C.min,S.unit))+'\u2013'+fmt(fromK(C.max,S.unit))+' '+UNITS[S.unit]+(S.digitsHint?' \u00B7 answer has '+dn+' digits':'');
+  $('#unitKey').textContent=UNITS[S.unit]+' \u21BB';
+}
+var CANDLE='<svg class="flame-svg" viewBox="0 0 200 250" role="img" aria-label="A candle with a flame">'+
+'<defs><radialGradient id="gl"><stop offset="0" style="stop-color:var(--flame);stop-opacity:.6"/><stop offset="1" style="stop-color:var(--flame);stop-opacity:0"/></radialGradient>'+
+'<linearGradient id="fc" x1="0" y1="1" x2="0" y2="0"><stop offset="0" style="stop-color:var(--flame-core)"/><stop offset="1" style="stop-color:var(--flame)"/></linearGradient></defs>'+
+'<circle cx="100" cy="112" r="104" fill="url(#gl)"/>'+
+'<g class="tongue"><path d="M100 14C124 60 150 96 142 142C137 172 121 186 100 186C79 186 63 172 58 142C50 96 76 60 100 14Z" style="fill:var(--flame)"/>'+
+'<path d="M100 84C113 108 125 126 120 150C117 164 110 172 100 172C90 172 83 164 80 150C75 126 87 108 100 84Z" fill="url(#fc)"/></g>'+
+'<rect x="96.5" y="178" width="7" height="16" rx="2" fill="#2a2230"/>'+
+'<rect x="62" y="192" width="76" height="52" rx="7" style="fill:var(--wax)"/>'+
+'<ellipse cx="100" cy="193" rx="38" ry="6" style="fill:var(--wax)" opacity=".7"/></svg>';
+var BONFIRE='<svg class="flame-svg" viewBox="0 0 220 250" role="img" aria-label="A bonfire">'+
+'<defs><radialGradient id="gl2"><stop offset="0" style="stop-color:var(--flame);stop-opacity:.6"/><stop offset="1" style="stop-color:var(--flame);stop-opacity:0"/></radialGradient>'+
+'<linearGradient id="fc2" x1="0" y1="1" x2="0" y2="0"><stop offset="0" style="stop-color:var(--flame-core)"/><stop offset="1" style="stop-color:var(--flame)"/></linearGradient></defs>'+
+'<circle cx="110" cy="130" r="108" fill="url(#gl2)"/>'+
+'<g class="tongue b"><path d="M60 196C34 168 52 138 66 112C70 132 82 138 84 150C88 130 80 104 92 84C92 118 112 134 104 196Z" style="fill:var(--flame)"/></g>'+
+'<g class="tongue c"><path d="M120 196C108 150 140 130 146 88C158 120 182 150 164 196Z" style="fill:var(--flame)"/></g>'+
+'<g class="tongue"><path d="M110 20C134 66 160 100 150 148C145 178 128 196 110 196C90 196 74 178 70 148C60 100 86 66 110 20Z" style="fill:var(--flame)"/>'+
+'<path d="M110 92C124 118 136 138 131 164C128 180 120 190 110 190C100 190 92 180 89 164C84 138 96 118 110 92Z" fill="url(#fc2)"/></g>'+
+'<rect x="26" y="196" width="168" height="16" rx="8" fill="#4a3426" transform="rotate(-6 110 204)"/>'+
+'<rect x="26" y="210" width="168" height="16" rx="8" fill="#5a4030" transform="rotate(6 110 218)"/></svg>';
+
+function niceTicks(lo,hi,scale){
+  var out=[],i,m,v;
+  if(scale==='log'){
+    var mults=[1,1.5,2,2.5,3,4,5,6,7,8,9];
+    for(var p=Math.floor(Math.log10(lo))-1;p<=Math.ceil(Math.log10(hi));p++){
+      for(i=0;i<mults.length;i++){v=mults[i]*Math.pow(10,p);if(v>lo*1.02&&v<hi*0.98)out.push(v)}
+    }
+  } else {
+    var raw=(hi-lo)/8,pw=Math.pow(10,Math.floor(Math.log10(raw))),steps=[1,2,2.5,5,10],st=pw*10;
+    for(i=0;i<steps.length;i++){if(steps[i]*pw>=raw){st=steps[i]*pw;break}}
+    for(v=Math.ceil(lo/st)*st;v<hi*0.98;v+=st){if(v>lo*1.02)out.push(v)}
+  }
+  return out;
+}
+function renderChart(){
+  var C=G.cfg,track=$('#track'),W=track.clientWidth||300;
+  $('#chartUnit').textContent=UNITS[S.unit];
+  var stops=[];
+  for(var i=0;i<=40;i++){
+    var p=i/40,k=C.scale==='log'?C.min*Math.pow(C.max/C.min,p):C.min+p*(C.max-C.min);
+    stops.push(css(bb(k))+' '+(p*100).toFixed(1)+'%');
+  }
+  var bar=$('#bar');
+  bar.style.background='linear-gradient(90deg,'+stops.join(',')+')';
+  bar.setAttribute('aria-label','Flame color chart from '+fmt(fromK(C.min,S.unit))+' to '+fmt(fromK(C.max,S.unit))+' '+UNITS[S.unit]);
+  var h='';
+  if(G.status!=='playing'){
+    var a=Math.max(0,pos(G.target*(1-C.tol/100),C)),b=Math.min(1,pos(G.target*(1+C.tol/100),C));
+    h+='<div class="zone" style="left:'+(a*100)+'%;width:'+Math.max(0.6,(b-a)*100)+'%"></div>';
+  }
+  bar.innerHTML=h;
+  var lo=fromK(C.min,S.unit),hi=fromK(C.max,S.unit),labels=[],gap=0;
+  if(S.chart!=='none'){
+    labels.push({v:lo,p:0,end:1});labels.push({v:hi,p:1,end:1});
+    if(S.chart==='full'||S.chart==='half'){
+      gap=S.chart==='full'?46:96;
+      niceTicks(lo,hi,C.scale).forEach(function(v){
+        var p=pos(toK(v,S.unit),C),ok=true;
+        for(var j=0;j<labels.length;j++){if(Math.abs(labels[j].p-p)*W<gap){ok=false;break}}
+        if(ok)labels.push({v:v,p:p});
+      });
+    }
+  }
+  $('#ticks').innerHTML=labels.map(function(l){
+    return '<span class="tick" style="left:'+(l.p*100)+'%">'+fmt(l.v)+'</span>';
+  }).join('');
+  var lm='',rows=3,n=0;
+  if(S.landmarks){
+    LANDMARKS.forEach(function(x){
+      if(x.k<C.min||x.k>C.max)return;
+      var row=n%rows;n++;
+      lm+='<span class="lm" style="left:'+(pos(x.k,C)*100)+'%;top:'+(row*22)+'px;--h:'+(4+row*0)+'px">'+x.n+'</span>';
+    });
+  }
+  var L=$('#lms');L.style.height=(S.landmarks&&n?rows*22+6:0)+'px';L.innerHTML=lm;
+  var pins='';
+  if(S.pins){
+    G.guesses.forEach(function(g,i){
+      pins+='<span class="pin '+(S.closeness?'tier-'+g.tier:'plain')+'" style="left:'+(pos(g.k,C)*100)+'%">'+(i+1)+'</span>';
+    });
+  }
+  if(G.status!=='playing')pins+='<span class="pin answer" title="Answer" style="left:'+(pos(G.target,C)*100)+'%">\u25C6</span>';
+  $('#pins').innerHTML=pins;
+}
+var TIER_TXT={win:'correct',hot:'very close',warm:'close',cold:'far'};
+var DT_CLS={g:'tier-hot',y:'tier-warm',x:'tier-cold'};
+function digitTiers(gs,ts){
+  var res=[],left={},i,c;
+  for(i=0;i<ts.length;i++){if(gs.charAt(i)!==ts.charAt(i)){c=ts.charAt(i);left[c]=(left[c]||0)+1}}
+  for(i=0;i<gs.length;i++){
+    if(gs.charAt(i)===ts.charAt(i))res[i]='g';
+    else{c=gs.charAt(i);if(left[c]>0){left[c]--;res[i]='y'}else res[i]='x'}
+  }
+  return res;
+}
+function renderGrid(){
+  var C=G.cfg,playing=G.status==='playing';
+  var n=C.practice?Math.max(C.guesses,G.guesses.length+(playing?1:0)):Math.max(C.guesses,G.guesses.length);
+  var sym=UNITS[S.unit],h='',tgtStr=String(Math.round(fromK(G.target,S.unit)));
+  for(var i=0;i<n;i++){
+    var g=G.guesses[i],typing=playing&&i===G.guesses.length,digits='',cls='',dir='',sw='',aria='Empty guess',dt=null;
+    if(g){
+      digits=String(Math.round(fromK(g.k,S.unit)));
+      dt=g.tier==='win'?null:digitTiers(digits,tgtStr);
+      dir=g.tier==='win'?'\u2713':(S.arrows?(g.dir==='up'?'\u2191':'\u2193'):'');
+      if(S.swatch)sw=' style="background:'+css(bb(g.k))+'"';
+      aria='Guess '+(i+1)+': '+digits.split('').map(function(d,q){return d+(dt?(dt[q]==='g'?' green':dt[q]==='y'?' yellow':' gray'):' green')}).join(', ')+' '+sym+', '+TIER_TXT[g.tier]+(g.tier!=='win'&&S.arrows?(g.dir==='up'?', actual is hotter':', actual is cooler'):'');
+    } else if(typing){digits=G.input;cls='typing';aria='Current guess '+(digits||'empty')}
+    h+='<div class="row'+(typing?' typing':'')+'" role="group" aria-label="'+aria+'">';
+    for(var j=0;j<5;j++){
+      var ch=digits.charAt(j),cc=cls;
+      if(g)cc=g.tier==='win'?'tier-win':(S.closeness?DT_CLS[dt[j]||'x']:'filled');
+      h+='<span class="cell '+cc+(ch?' on':'')+'">'+ch+'</span>';
+    }
+    h+='<span class="cell unit">'+((g||typing)?sym:'')+'</span>';
+    h+='<span class="cell dir '+(g&&g.tier==='win'?'tier-win':'')+'">'+dir+'</span>';
+    h+='<span class="cell sw"'+sw+'></span></div>';
+  }
+  $('#grid').innerHTML=h;
+  $('#count').textContent=G.guesses.length+' / '+(C.practice?'\u221E':C.guesses);
+  $('#btnGiveUp').disabled=!playing;$('#btnGiveUp').style.opacity=playing?1:.5;
+}
+function nearestLandmark(k){
+  var best=null,d=1e9;
+  LANDMARKS.forEach(function(x){var dd=Math.abs(Math.log(k/x.k));if(dd<d){d=dd;best=x}});
+  return best;
+}
+function shareText(){
+  var C=G.cfg,won=G.status==='won',e=S.hc?{win:'\uD83D\uDFE6',hot:'\uD83D\uDFE6',warm:'\uD83D\uDFE7',cold:'\u2B1C'}:{win:'\uD83D\uDFE9',hot:'\uD83D\uDFE9',warm:'\uD83D\uDFE8',cold:'\u2B1C'};
+  var head='Flamgle '+MODE_NAMES[C.mode]+(C.run==='daily'?' '+C.day:C.run==='seed'?' seed '+G.seed:'')+' '+(won?G.guesses.length:'X')+'/'+C.guesses;
+  var ts=String(Math.round(fromK(G.target,S.unit))),em={g:e.win,y:e.warm,x:'\u2B1B'};
+  var lines=G.guesses.map(function(g){
+    var gs=String(Math.round(fromK(g.k,S.unit)));
+    if(g.tier==='win')return gs.split('').map(function(){return e.win}).join('');
+    return digitTiers(gs,ts).map(function(t){return em[t]}).join('')+(S.arrows?(g.dir==='up'?' \u2B06\uFE0F':' \u2B07\uFE0F'):'');
+  });
+  return head+'\n'+lines.join('\n');
+}
+function renderResult(){
+  var el=$('#result');
+  if(G.status==='playing'){el.hidden=true;el.innerHTML='';return}
+  var C=G.cfg,k=G.target,won=G.status==='won',lm=nearestLandmark(k);
+  var title=won?(G.guesses.length===1?'First try!':'Nailed it in '+G.guesses.length):(G.guesses.length?'Out of guesses':'Flame revealed');
+  var t='<h2>'+title+'</h2><p class="answer">It was '+fmt(k)+' K ('+fmt(fromK(k,'C'))+' \u00B0C \u00B7 '+fmt(fromK(k,'F'))+' \u00B0F)</p>'+
+    '<p>Closest everyday match: '+lm.n.toLowerCase()+' at about '+fmt(lm.k)+' K.'+(G.t0&&!C.practice&&S.timer?' Time '+fmtClock(G.t1-G.t0)+'.':'')+'</p>'+
+    '<div class="result-actions"><button class="btn" id="btnShare">Share result</button><button class="btn primary" id="btnNext">'+(C.run==='daily'?'Play again':'New flame')+'</button></div>';
+  el.innerHTML=t;el.className='result';el.hidden=false;
+  $('#btnNext').onclick=newGame;
+  $('#btnShare').onclick=function(){
+    var txt=shareText();
+    var fallback=function(){
+      if($('#shareBox'))return;
+      var ta=document.createElement('textarea');ta.id='shareBox';ta.readOnly=true;ta.value=txt;el.appendChild(ta);ta.focus();ta.select();
+    };
+    try{navigator.clipboard.writeText(txt).then(function(){toast('Result copied')},fallback)}catch(e){fallback()}
+  };
+}
+function renderSide(){
+  var m=S.mode;
+  $$('#modeSeg button').forEach(function(b){b.setAttribute('aria-checked',String(b.dataset.mode===m))});
+  $('#modeNote').textContent=(m==='custom'?'Custom. ':'')+MODE_NOTES[m];
+  $$('#runSeg button').forEach(function(b){b.setAttribute('aria-checked',String(b.dataset.run===S.run))});
+  $('#seedField').hidden=S.run!=='seed';
+  if(document.activeElement!==$('#seedInput'))$('#seedInput').value=S.seed||'';
+  $('#runNote').textContent=S.run==='random'?'New flame every run.':S.run==='daily'?'Same flame for everyone today. It counts in your stats once.':'Same seed and range give the same flame.';
+  $('#practice').checked=!!S.practice;
+  var ul=$('#times');
+  if(!HIST.length)ul.innerHTML='<li><span class="note">No times yet</span></li>';
+  else ul.innerHTML=HIST.slice(0,8).map(function(x){
+    return '<li><span class="'+(x.won?'w':'l')+'">'+(x.won?'Won in '+x.n:'Lost')+'</span><span class="mono">'+(x.ms?fmtClock(x.ms):'--')+' \u00B7 '+MODE_NAMES[x.mode]+'</span></li>';
+  }).join('');
+}
+
+/* ---------- toast, modal ---------- */
+var toastT=0;
+function toast(msg){var t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(function(){t.classList.remove('show')},2200)}
+function openModal(title,html,kind){
+  modal=kind;$('#modalTitle').textContent=title;$('#modalBody').innerHTML=html;
+  $('#overlay').hidden=false;$('#modalClose').focus();
+}
+function closeModal(){
+  if(!modal)return;
+  var k=modal;modal=null;$('#overlay').hidden=true;$('#modalBody').innerHTML='';
+  if(k==='settings'&&needsRestart){needsRestart=false;newGame()}
+}
+
+function helpHtml(){
+  return '<div class="help"><p>A flame is glowing on screen. Guess its color temperature using the chart below it. Hotter flames shift from deep red through orange and yellow to white, then blue-white.</p>'+
+  '<ul><li>Type a temperature with the keypad or your keyboard and press Guess. Tap the unit key to switch between K, \u00B0C and \u00B0F.</li>'+
+  '<li>Each digit of your guess turns green, yellow or gray, like Wordle. You win by getting every digit right, or by landing inside the win zone around the real value.</li>'+
+  '<li>After each guess, an arrow points the way: \u2191 means the flame is hotter than your guess, \u2193 means cooler.</li>'+
+  '<li>The color preview next to each guess shows what that temperature looks like, so you can compare it with the flame.</li></ul>'+
+  '<div class="group"><h3>Digit colors</h3><div class="legend"><span class="cell tier-hot">3</span><span>right digit in the right spot</span></div>'+
+  '<div class="legend"><span class="cell tier-warm">4</span><span>digit is in the answer, but in a different spot</span></div>'+
+  '<div class="legend"><span class="cell tier-cold">7</span><span>digit is not in the answer</span></div></div>'+
+  '<div class="group"><h3>Modes</h3><ul><li><b>Easy</b>: 8 guesses, wide win zone, landmarks on the chart.</li><li><b>Normal</b>: 6 guesses, labelled chart.</li><li><b>Hard</b>: 5 guesses, fewer labels, no pins.</li><li><b>Extreme</b>: 4 guesses, only the end labels, no arrows.</li></ul></div>'+
+  '<p class="note">Colors are blackbody colors for the chosen temperature. Real candle and campfire flames sit around 1,000 to 2,000 K, so hotter values stand in for lamps, the Sun and the sky. Digit colors compare the number as shown in the unit you are using. Every number can be changed in Settings.</p></div>';
+}
+function statsHtml(){
+  var pct=ST.played?Math.round(ST.won/ST.played*100):0;
+  var maxN=1,i;for(i=1;i<=10;i++)maxN=Math.max(maxN,ST.dist[i]||0);
+  var last=HIST[0]&&HIST[0].won?HIST[0].n:0,rows='';
+  for(i=1;i<=10;i++){
+    var c=ST.dist[i]||0;
+    rows+='<div class="dist-row"><span>'+i+'</span><div><div class="dist-bar'+(i===last?' hl':'')+'" style="width:'+Math.max(8,c/maxN*100)+'%">'+c+'</div></div></div>';
+  }
+  return '<div class="stats-grid"><div><div class="n">'+ST.played+'</div><div class="t">Played</div></div><div><div class="n">'+pct+'</div><div class="t">Win %</div></div><div><div class="n">'+ST.streak+'</div><div class="t">Streak</div></div><div><div class="n">'+ST.max+'</div><div class="t">Best streak</div></div></div>'+
+  '<div class="group"><h3>Guesses to win</h3><div class="dist">'+rows+'</div></div>'+
+  '<p class="note">Practice games and repeat daily runs are not counted.</p>';
+}
+function seg(key,opts){
+  return '<div class="seg" role="radiogroup">'+opts.map(function(o){return '<button role="radio" data-key="'+key+'" data-val="'+o[0]+'" aria-checked="false">'+o[1]+'</button>'}).join('')+'</div>';
+}
+function sw(key,title,desc){
+  return '<div class="switch-row"><div><div class="t">'+title+'</div>'+(desc?'<p class="note">'+desc+'</p>':'')+'</div><label class="switch"><input type="checkbox" data-key="'+key+'" aria-label="'+title+'"><span></span></label></div>';
+}
+function settingsHtml(){
+  return ''+
+  '<div class="group" style="border:0;padding-top:0"><h3>Difficulty</h3><div class="seg wrap-seg">'+
+    ['easy','normal','hard','extreme'].map(function(m){return '<button data-preset="'+m+'" aria-checked="false">'+MODE_NAMES[m]+'</button>'}).join('')+'</div>'+
+    '<p class="note">Picking one fills in the settings below. Change any of them and the mode becomes Custom. Guesses, win zone and range start a new flame when you close this window.</p></div>'+
+  '<div class="group"><h3>Guesses and win zone</h3>'+
+    '<div class="rangeline"><label for="s-guesses">Guesses</label><input type="range" id="s-guesses" data-key="guesses" min="1" max="10" step="1"><span class="val" data-out="guesses"></span></div>'+
+    '<div class="rangeline"><label for="s-tol">Win zone</label><input type="range" id="s-tol" data-key="tol" min="1" max="15" step="0.5"><span class="val" data-out="tol"></span></div></div>'+
+  '<div class="group"><h3>Temperature range</h3>'+
+    '<div class="seg"><button data-range="embers" aria-checked="false">Embers</button><button data-range="classic" aria-checked="false">Classic</button><button data-range="wide" aria-checked="false">Wide</button></div>'+
+    '<div class="two"><label>Coldest (K)<input class="input" type="number" id="s-min" data-key="min" min="500" max="20000" step="50"></label><label>Hottest (K)<input class="input" type="number" id="s-max" data-key="max" min="600" max="30000" step="50"></label></div>'+
+    seg('scale',[['log','Log scale'],['linear','Even scale']])+
+    seg('round',[['50','Answer to nearest 50'],['100','Nearest 100'],['250','Nearest 250']])+
+    '<p class="note">The chart and the secret temperature use the same scale. Log scale gives reds and oranges more room.</p></div>'+
+  '<div class="group"><h3>Units</h3>'+seg('unit',[['K','Kelvin'],['C','\u00B0C'],['F','\u00B0F']])+'</div>'+
+  '<div class="group"><h3>Chart hints</h3>'+
+    seg('chart',[['full','All labels'],['half','Fewer'],['ends','Ends'],['none','None']])+
+    sw('landmarks','Everyday landmarks','Marks candle, bulb, Sun and sky on the chart.')+
+    sw('pins','Pin guesses on chart','Numbered markers show where each guess landed.')+'</div>'+
+  '<div class="group"><h3>Guess feedback</h3>'+
+    sw('arrows','Hotter or cooler arrows')+
+    sw('closeness','Wordle-style digit colors','Green: right digit, right spot. Yellow: in the answer, wrong spot. Gray: not in the answer.')+
+    sw('digitsHint','Show how many digits','Tells you how long the answer is in your unit.')+
+    sw('swatch','Color preview of each guess','Shows what your guessed temperature looks like.')+'</div>'+
+  '<div class="group"><h3>Flame</h3>'+seg('flame',[['candle','Candle'],['bonfire','Bonfire'],['swatch','Plain color']])+
+    sw('flicker','Flicker animation')+'</div>'+
+  '<div class="group"><h3>Display</h3>'+seg('theme',[['system','System'],['dark','Dark'],['light','Light']])+
+    sw('timer','Show timer')+sw('hc','Blue and orange tiles','Easier to tell apart if red and green look alike.')+'</div>'+
+  '<div class="group"><h3>Data</h3><button class="btn" id="resetStats">Reset stats</button></div>';
+}
+function syncSettings(){
+  var b=$('#modalBody');if(modal!=='settings')return;
+  $$('[data-key][data-val]',b).forEach(function(el){el.setAttribute('aria-checked',String(String(S[el.dataset.key])===el.dataset.val))});
+  $$('[data-preset]',b).forEach(function(el){el.setAttribute('aria-checked',String(S.mode===el.dataset.preset))});
+  $$('[data-range]',b).forEach(function(el){var r=RANGES[el.dataset.range];el.setAttribute('aria-checked',String(S.min===r[0]&&S.max===r[1]))});
+  $$('input[data-key]',b).forEach(function(el){
+    var k=el.dataset.key;
+    if(el.type==='checkbox')el.checked=!!S[k];
+    else if(document.activeElement!==el)el.value=S[k];
+  });
+  var o=$('[data-out="guesses"]',b);if(o)o.textContent=S.guesses;
+  o=$('[data-out="tol"]',b);if(o)o.textContent='\u00B1'+S.tol+'%';
+}
+function setS(key,val){
+  S[key]=val;
+  if(STRUCT[key])needsRestart=true;
+  if(PRESETS.normal.hasOwnProperty(key))S.mode=detectMode();
+  saveS();
+  var chartish=['chart','landmarks','pins','closeness','digitsHint','arrows','swatch','unit','flame','theme','hc','flicker','timer'];
+  if(chartish.indexOf(key)>=0||STRUCT[key]){applyTheme();renderHud();renderStage();renderChart();renderGrid();renderSide()}
+  syncSettings();
+}
+
+/* ---------- events ---------- */
+$('#keypad').addEventListener('mousedown',function(e){e.preventDefault()});
+$('#keypad').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  if(b.id==='unitKey'){cycleUnit();return}
+  var k=b.dataset.k;
+  if(k==='back')back();else if(k==='enter')submit();else if(k)press(k);
+});
+function cycleUnit(){var o=['K','C','F'];S.unit=o[(o.indexOf(S.unit)+1)%3];if(G)G.input='';saveS();renderStage();renderChart();renderGrid();renderSide()}
+document.addEventListener('keydown',function(e){
+  if(modal){if(e.key==='Escape')closeModal();return}
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  var t=e.target,tag=t&&t.tagName;
+  if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT')return;
+  if(/^[0-9]$/.test(e.key))press(e.key);
+  else if(e.key==='Backspace'){e.preventDefault();back()}
+  else if(e.key==='Enter'&&tag!=='BUTTON')submit();
+});
+$('#btnHelp').onclick=function(){openModal('How to play',helpHtml(),'help')};
+$('#btnStats').onclick=function(){openModal('Stats',statsHtml(),'stats')};
+$('#btnSettings').onclick=function(){openModal('Settings',settingsHtml(),'settings');syncSettings()};
+$('#modalClose').onclick=closeModal;
+$('#overlay').addEventListener('mousedown',function(e){if(e.target===this)closeModal()});
+$('#btnRestart').onclick=newGame;
+$('#btnGiveUp').onclick=function(){if(G.status==='playing'){G.input='';finish('lost');renderAll()}};
+$('#seedBtn').onclick=function(){
+  var txt=G.cfg.run==='daily'?G.cfg.day:G.seed;
+  try{navigator.clipboard.writeText(txt).then(function(){toast('Seed copied')},function(){toast('Seed: '+txt)})}catch(e){toast('Seed: '+txt)}
+};
+$('#modeSeg').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  applyPreset(b.dataset.mode);saveS();newGame();
+});
+$('#runSeg').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  S.run=b.dataset.run;saveS();newGame();
+});
+function goSeed(){S.seed=$('#seedInput').value.trim();saveS();newGame()}
+$('#seedGo').onclick=goSeed;
+$('#seedInput').addEventListener('keydown',function(e){if(e.key==='Enter')goSeed()});
+$('#practice').addEventListener('change',function(){S.practice=this.checked;saveS();newGame()});
+
+$('#modalBody').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  if(b.dataset.preset){
+    var m=b.dataset.preset,old={guesses:S.guesses,tol:S.tol};
+    applyPreset(m);
+    if(old.guesses!==S.guesses||old.tol!==S.tol)needsRestart=true;
+    saveS();applyTheme();renderHud();renderStage();renderChart();renderGrid();renderSide();syncSettings();return;
+  }
+  if(b.dataset.range){
+    var r=RANGES[b.dataset.range];S.min=r[0];S.max=r[1];needsRestart=true;saveS();renderStage();renderChart();syncSettings();return;
+  }
+  if(b.dataset.key&&b.dataset.val!==undefined){
+    var nv=b.dataset.val;if(b.dataset.key==='round')nv=+nv;
+    setS(b.dataset.key,nv);return;
+  }
+  if(b.id==='resetStats'){
+    if(b.dataset.armed){ST={played:0,won:0,streak:0,max:0,dist:{},bestMs:0,daily:{}};HIST=[];LS.set('flamgle.stats',ST);LS.set('flamgle.history',HIST);
+      b.textContent='Stats cleared';b.removeAttribute('data-armed');renderSide();renderHud()}
+    else{b.dataset.armed='1';b.textContent='Tap again to clear all stats'}
+  }
+});
+$('#modalBody').addEventListener('input',function(e){
+  var el=e.target;
+  if(el.type==='range'){setS(el.dataset.key,+el.value)}
+  else if(el.type==='checkbox'){setS(el.dataset.key,el.checked)}
+});
+$('#modalBody').addEventListener('change',function(e){
+  var el=e.target;
+  if(el.type==='number'){
+    var key=el.dataset.key,v=Math.round(+el.value),lo=S.min,hi=S.max;
+    if(key==='min')lo=v;else hi=v;
+    if(!isFinite(v)||lo<500||hi>30000||hi<lo*1.5){toast('Hottest must be at least 1.5\u00D7 the coldest, between 500 and 30,000 K');el.value=S[key];return}
+    setS(key,v);renderStage();renderChart();
+  }
+});
+var rz=0;
+window.addEventListener('resize',function(){clearTimeout(rz);rz=setTimeout(function(){if(G)renderChart()},80)});
+
+newGame();
+})();
+</script>
+
+</body></html>

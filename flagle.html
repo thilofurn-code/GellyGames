@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Flagle</title>
+<meta name="description" content="Flagle: guess the country from a blurred flag against the stopwatch.">
+<style>
+:root{color-scheme:dark;--bg:#0f1115;--card:#171a21;--key:#262b36;--line:#2f3542;--text:#e8ebf2;--mute:#8a93a6;--acc:#e0457b;--good:#2fb36b;--bad:#c2495a;--warn:#d9a441}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font-family:system-ui,Segoe UI,sans-serif;display:flex;justify-content:center;padding:14px max(14px,env(safe-area-inset-left,0px)) 40px}
+.wrap{width:100%;max-width:440px}
+.gghome{display:inline-flex;align-items:center;gap:6px;margin:0 0 10px;padding:8px 16px;border-radius:999px;background:#6b4df0;color:#fff;font:700 14px system-ui,sans-serif;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.3)}.gghome:hover{filter:brightness(1.1)}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+h1{font-size:24px;margin:0;display:flex;gap:8px;align-items:center}
+h1 i{width:28px;height:28px;border-radius:8px;background:var(--acc);display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:15px;color:#fff}
+.ib{background:none;border:0;color:var(--mute);font-size:20px;cursor:pointer;margin-left:8px}.ib:hover{color:var(--text)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:12px}
+.top{display:flex;justify-content:space-between;font:11px ui-monospace,monospace;letter-spacing:.08em;color:var(--mute);text-transform:uppercase}
+.q{font-size:19px;font-weight:700;margin:8px 0 12px}
+.imgbox{position:relative;width:100%;aspect-ratio:3/2;border-radius:14px;overflow:hidden;background:#0c0e12;border:1px solid var(--line)}
+#flag{position:absolute;inset:0;width:100%;height:100%;display:block;transition:filter .6s,transform .6s}
+#tiles{position:absolute;inset:0;display:grid;pointer-events:none}
+#tiles b{background:var(--card);transition:opacity .4s}
+#tiles b.off{opacity:0}
+.hint{margin-top:12px;font-size:14px;line-height:1.6}.hint span{color:var(--mute)}
+.foot{display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:13px;color:var(--mute)}
+.foot button,.mini{background:var(--key);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.modes{display:flex;gap:6px;margin-bottom:10px}
+.modes button,#lv button{flex:1;background:var(--key);color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:8px 4px;cursor:pointer;font:600 13px system-ui,sans-serif}
+.modes button.on,#lv button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.seedline{display:flex;gap:8px;align-items:center;font:12px ui-monospace,monospace;color:var(--mute);margin:0 0 10px;flex-wrap:wrap}
+.seedline b{color:var(--text)}
+.seedline input{background:var(--key);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:5px 8px;width:110px;font:inherit}
+.timerrow{display:flex;justify-content:space-between;align-items:baseline;margin:4px 2px 10px}
+#timer{font:700 40px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.02em;color:var(--mute)}#timer.run{color:var(--text)}
+.best{font:13px ui-monospace,monospace;color:var(--mute)}
+.rows{display:grid;gap:6px;margin-bottom:10px}
+.row{min-height:42px;border:1px solid var(--line);border-radius:10px;display:flex;justify-content:space-between;align-items:center;padding:0 12px;font-weight:600}
+.row small{font-weight:500;color:var(--mute)}
+.row.good{background:rgba(47,179,107,.22);border-color:var(--good)}
+.row.close{background:rgba(217,164,65,.2);border-color:var(--warn)}
+.row.bad{background:rgba(194,73,90,.16);border-color:var(--bad)}
+.inputbar{display:flex;gap:8px;position:relative}
+.inputbar input{flex:1;min-width:0;background:var(--key);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:13px;font:inherit;font-size:16px}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:12px;padding:0 18px;font:700 16px system-ui,sans-serif;cursor:pointer}
+.btn.sec{background:var(--key);color:var(--text);border:1px solid var(--line)}
+#sugg{position:absolute;bottom:100%;left:0;right:56px;margin-bottom:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:none;z-index:5}
+#sugg div{padding:10px 12px;cursor:pointer}#sugg div:hover{background:var(--key)}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.choices button{background:var(--key);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:13px 8px;font:600 15px system-ui,sans-serif;cursor:pointer}
+.choices button:disabled{opacity:.35;text-decoration:line-through}
+.result{text-align:center;border-radius:14px;padding:14px;margin-top:12px;line-height:1.5}
+.result big{display:block;font:700 30px ui-monospace,monospace}
+.result.win{background:rgba(47,179,107,.2);border:1px solid var(--good)}.result.lose{background:rgba(194,73,90,.18);border:1px solid var(--bad)}
+.grid3{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;margin:8px 0 12px}
+.grid3 b{display:block;font:700 15px ui-monospace,monospace}.grid3 span{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+h3{margin:0 0 6px;font-size:13px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em}
+.hist{font:13px ui-monospace,monospace;display:grid;gap:3px}.hist div{display:flex;justify-content:space-between}.hist .b{color:var(--good)}.hist .f{color:var(--bad)}
+dialog{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:18px;max-width:420px;width:calc(100% - 28px);max-height:88vh;overflow:auto;padding:18px}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog h2{margin:0 0 10px}
+dialog label{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;font-size:14px}
+dialog input[type=number],dialog select,dialog input.t{background:var(--key);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;max-width:55%}
+dialog input[type=number]{width:80px}
+.sec-t{margin:14px 0 2px;font:700 11px ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--acc)}
+.cats{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.cats label{border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:13px}
+</style></head><body>
+<div class="wrap">
+<a href="index.html" class="gghome">&#127968; GellyGames Hub</a>
+<header><h1><i>⚑</i>Flagle</h1><div><button class="ib" id="bStats" title="Stats">▤</button><button class="ib" id="bHelp" title="How to play">?</button><button class="ib" id="bSet" title="Settings">⚙</button></div></header>
+<div class="modes" id="lv"><button data-l="easy">Easy</button><button data-l="normal">Normal</button><button data-l="hard">Hard</button><button data-l="extreme">Extreme</button></div>
+<div class="modes"><button id="mR">Random</button><button id="mD">Daily</button><button id="mS">Seed</button></div>
+<div class="card">
+ <div class="top"><span>THE FLAG ROOM</span><span id="mode">RANDOM FLAG</span></div>
+ <div class="q">Which country is this?</div>
+ <div class="imgbox"><svg id="flag" viewBox="0 0 30 20" preserveAspectRatio="none" aria-label="Flag to guess"></svg><div id="tiles"></div></div>
+ <div class="hint" id="hints"></div>
+ <div id="result"></div>
+ <div class="foot"><span id="guessCount"></span><button id="bNew">New flag</button></div>
+</div>
+<div class="seedline">Seed: <b id="seedShow">–</b> <button class="mini" id="cpSeed">copy</button><input id="seedIn" placeholder="enter a seed" aria-label="Seed"> <span id="seedMsg"></span></div>
+<div class="timerrow"><div id="timer">0:00.00</div><div class="best" id="bestLine">No best yet</div></div>
+<div class="rows" id="rows"></div>
+<div id="inputArea"></div>
+<div class="card" id="statsCard" style="margin-top:14px">
+ <h3>Stats</h3>
+ <div class="grid3"><div><b id="sBest">–</b><span>Best</span></div><div><b id="sWorst">–</b><span>Worst</span></div><div><b id="sAvg">–</b><span>Average</span></div><div><b id="sWins">0/0</b><span>Won</span></div></div>
+ <h3>Last 10 times</h3><div class="hist" id="hist"></div>
+</div>
+</div>
+<dialog id="dHelp"><h2>How to play</h2><p>Work out which country the flag belongs to. It starts hidden or blurred. Every wrong guess shows more of it and unlocks a hint. The timer starts when you type or tap your first guess.</p><p>A row turns <b style="color:var(--warn)">yellow</b> when the guess is on the same continent or shares colours with the answer.</p><p>Pick Easy, Normal, Hard or Extreme for different guess counts and difficulty, or change everything in settings.</p><button class="btn" style="padding:10px 18px" onclick="this.closest('dialog').close()">Got it</button></dialog>
+<dialog id="dStats"><h2>Stats</h2><p id="sTxt"></p><button class="btn" style="padding:10px 18px" onclick="this.closest('dialog').close()">Close</button></dialog>
+<dialog id="dSet"><h2>Settings</h2>
+<div class="sec-t">Game rules</div>
+<label>Max guesses <input type="number" id="oGuesses" min="1" max="12"></label>
+<label>Reveal style <select id="oStyle"><option value="blur">Blur</option><option value="gray">Blur + grayscale</option><option value="zoom">Blur + zoomed in</option><option value="tiles">Hidden tiles</option></select></label>
+<label>Starting blur (px) <input type="number" id="oBlur" min="2" max="60"></label>
+<label>Hints <select id="oHints"><option value="1">Every guess</option><option value="0">Off</option></select></label>
+<label>Start with a free hint <input type="checkbox" id="oStart"></label>
+<label>Answer input <select id="oInput"><option value="type">Type (autocomplete)</option><option value="choice">Multiple choice</option></select></label>
+<label>Choice count <input type="number" id="oChoices" min="3" max="12"></label>
+<label>Time limit per flag (sec, 0 = none) <input type="number" id="oLimit" min="0" max="600"></label>
+<label>Time penalty per wrong guess (sec) <input type="number" id="oPen" min="0" max="60"></label>
+<label>Auto-start next flag after win <input type="checkbox" id="oAuto"></label>
+<div class="sec-t">Flag pool</div><div class="cats" id="oCats"></div>
+<div class="sec-t">Look</div>
+<label>Theme <select id="oTheme"><option value="dark">Dark</option><option value="light">Light</option><option value="black">OLED black</option></select></label>
+<label>Accent colour <input type="color" id="oAcc"></label>
+<label>Show timer <input type="checkbox" id="oShowTimer"></label>
+<label>Show stats panel <input type="checkbox" id="oShowStats"></label>
+<div style="display:flex;gap:8px;margin-top:16px"><button class="btn sec" id="bReset" style="padding:10px">Clear stats</button><button class="btn" id="bSave" style="padding:10px;flex:1">Save &amp; new flag</button></div>
+</dialog>
+<script>
+/* Flag drawings on a 30x20 canvas. Each entry: [name, continent, capital, colours, svg-inner] */
+const star=(cx,cy,R,fill,r2)=>{r2=r2||R*.382;let p=[];for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?r2:R;p.push((cx+Math.cos(a)*r).toFixed(2)+','+(cy+Math.sin(a)*r).toFixed(2))}return `<polygon points="${p.join(' ')}" fill="${fill}"/>`};
+const R=(x,y,w,h,f)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}"/>`;
+const C=(x,y,r,f)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`;
+const P=(pts,f)=>`<polygon points="${pts}" fill="${f}"/>`;
+const HW=(...a)=>{let y=0,t=a.reduce((s,v)=>s+v[1],0),o='';a.forEach(([c,w])=>{const h=20*w/t;o+=R(0,y,30,h+.02,c);y+=h});return o};
+const VW=(...a)=>{let x=0,t=a.reduce((s,v)=>s+v[1],0),o='';a.forEach(([c,w])=>{const h=30*w/t;o+=R(x,0,h+.02,20,c);x+=h});return o};
+const H=(...c)=>HW(...c.map(x=>[x,1])),V=(...c)=>VW(...c.map(x=>[x,1]));
+const ln=(x1,y1,x2,y2,c,w)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}"/>`;
+const nordic=(bg,cr,x,inner)=>R(0,0,30,20,bg)+R(x-1.5,0,3,20,cr)+R(0,8.5,30,3,cr);
+const UKin=()=>R(0,0,30,20,'#012169')+ln(0,0,30,20,'#fff',4)+ln(30,0,0,20,'#fff',4)+ln(0,0,30,20,'#c8102e',1.3)+ln(30,0,0,20,'#c8102e',1.3)+R(12,0,6,20,'#fff')+R(0,7,30,6,'#fff')+R(13.2,0,3.6,20,'#c8102e')+R(0,8.2,30,3.6,'#c8102e');
+const crescent=(cx,cy,r,col,bg,dx)=>C(cx,cy,r,col)+C(cx+(dx||1.2),cy,r*.82,bg);
+const FLAGS=[
+['France','Europe','Paris','Blue, white, red',V('#0055a4','#fff','#ef4135')],
+['Italy','Europe','Rome','Green, white, red',V('#009246','#fff','#ce2b37')],
+['Ireland','Europe','Dublin','Green, white, orange',V('#169b62','#fff','#ff883e')],
+['Belgium','Europe','Brussels','Black, yellow, red',V('#000','#fae042','#ed2939')],
+['Germany','Europe','Berlin','Black, red, gold',H('#000','#dd0000','#ffce00')],
+['Netherlands','Europe','Amsterdam','Red, white, blue',H('#ae1c28','#fff','#21468b')],
+['Luxembourg','Europe','Luxembourg City','Red, white, light blue',H('#ed2939','#fff','#00a1de')],
+['Russia','Europe','Moscow','White, blue, red',H('#fff','#0039a6','#d52b1e')],
+['Poland','Europe','Warsaw','White, red',H('#fff','#dc143c')],
+['Ukraine','Europe','Kyiv','Blue, yellow',H('#0057b7','#ffd700')],
+['Austria','Europe','Vienna','Red, white',H('#ed2939','#fff','#ed2939')],
+['Hungary','Europe','Budapest','Red, white, green',H('#cd2a3e','#fff','#436f4d')],
+['Bulgaria','Europe','Sofia','White, green, red',H('#fff','#00966e','#d62612')],
+['Lithuania','Europe','Vilnius','Yellow, green, red',H('#fdb913','#006a44','#c1272d')],
+['Estonia','Europe','Tallinn','Blue, black, white',H('#0072ce','#000','#fff')],
+['Latvia','Europe','Riga','Maroon, white',HW(['#9e3039',2],['#fff',1],['#9e3039',2])],
+['Romania','Europe','Bucharest','Blue, yellow, red',V('#002b7f','#fcd116','#ce1126')],
+['Spain','Europe','Madrid','Red, yellow',HW(['#aa151b',1],['#f1bf00',2],['#aa151b',1])+C(10,10,1.4,'#8a5a2b')],
+['Portugal','Europe','Lisbon','Green, red, yellow',VW(['#006600',2],['#ff0000',3])+C(12,10,3,'#ffe000')+C(12,10,1.8,'#ff0000')],
+['Czechia','Europe','Prague','White, red, blue',H('#fff','#d7141a')+P('0,0 15,10 0,20','#11457e')],
+['Croatia','Europe','Zagreb','Red, white, blue',H('#ff0000','#fff','#171796')+R(13,6.5,4,5,'#fff')+R(13,6.5,2,1.25,'#ff0000')+R(15,7.75,2,1.25,'#ff0000')+R(13,9,2,1.25,'#ff0000')+R(15,10.25,2,.75,'#ff0000')],
+['Switzerland','Europe','Bern','Red, white',R(0,0,30,20,'#d52b1e')+R(13.5,4,3,12,'#fff')+R(9,8.5,12,3,'#fff')],
+['Denmark','Europe','Copenhagen','Red, white',nordic('#c8102e','#fff',10.5)],
+['Sweden','Europe','Stockholm','Blue, yellow',nordic('#006aa7','#fecc00',10.5)],
+['Finland','Europe','Helsinki','White, blue',nordic('#fff','#003580',10.5)],
+['Norway','Europe','Oslo','Red, white, blue',R(0,0,30,20,'#ba0c2f')+R(8.5,0,4.5,20,'#fff')+R(0,7.75,30,4.5,'#fff')+R(9.75,0,2,20,'#00205b')+R(0,9,30,2,'#00205b')],
+['Iceland','Europe','Reykjavik','Blue, white, red',R(0,0,30,20,'#02529c')+R(8.5,0,4.5,20,'#fff')+R(0,7.75,30,4.5,'#fff')+R(9.75,0,2,20,'#dc1e35')+R(0,9,30,2,'#dc1e35')],
+['Greece','Europe','Athens','Blue, white',(()=>{let o='';for(let i=0;i<9;i++)o+=R(0,i*20/9,30,20/9+.02,i%2?'#fff':'#0d5eaf');return o+R(0,0,11.12,11.12,'#0d5eaf')+R(4.45,0,2.22,11.12,'#fff')+R(0,4.45,11.12,2.22,'#fff')})()],
+['United Kingdom','Europe','London','Red, white, blue',UKin()],
+['Serbia','Europe','Belgrade','Red, blue, white',H('#c6363c','#0c4076','#fff')+R(6,5,6,8,'#c6363c')+R(6.7,5.7,4.6,6.6,'#eee')],
+['Armenia','Asia','Yerevan','Red, blue, orange',H('#d90012','#0033a0','#f2a800')],
+['Georgia','Asia','Tbilisi','White, red',R(0,0,30,20,'#fff')+R(13.5,0,3,20,'#ff0000')+R(0,8.5,30,3,'#ff0000')+[[7,4.5],[23,4.5],[7,15.5],[23,15.5]].map(([x,y])=>R(x-.4,y-1.6,.8,3.2,'#f00')+R(x-1.6,y-.4,3.2,.8,'#f00')).join('')],
+['Azerbaijan','Asia','Baku','Blue, red, green',H('#00b5e2','#ef3340','#509e2f')+crescent(14.5,10,3.2,'#fff','#ef3340',1)+star(18.3,10,1.3,'#fff')],
+['Japan','Asia','Tokyo','White, red',R(0,0,30,20,'#fff')+C(15,10,6,'#bc002d')],
+['Bangladesh','Asia','Dhaka','Green, red',R(0,0,30,20,'#006a4e')+C(13.5,10,6,'#f42a41')],
+['Palau','Oceania','Ngerulmud','Light blue, yellow',R(0,0,30,20,'#4aadd6')+C(12,10,6,'#ffde00')],
+['India','Asia','New Delhi','Saffron, white, green',H('#ff9933','#fff','#138808')+`<circle cx="15" cy="10" r="2.4" fill="none" stroke="#000080" stroke-width=".45"/>`+C(15,10,.5,'#000080')],
+['Indonesia','Asia','Jakarta','Red, white',H('#ce1126','#fff')],
+['Thailand','Asia','Bangkok','Red, white, blue',HW(['#a51931',1],['#f4f5f8',1],['#2d2a4a',2],['#f4f5f8',1],['#a51931',1])],
+['Vietnam','Asia','Hanoi','Red, yellow',R(0,0,30,20,'#da251d')+star(15,10.5,6,'#ffff00')],
+['China','Asia','Beijing','Red, yellow',R(0,0,30,20,'#de2910')+star(5,5,3,'#ffde00')+star(10,2,.9,'#ffde00')+star(12,4,.9,'#ffde00')+star(12,7,.9,'#ffde00')+star(10,9,.9,'#ffde00')],
+['Turkey','Asia','Ankara','Red, white',R(0,0,30,20,'#e30a17')+C(10.5,10,5,'#fff')+C(11.9,10,4,'#e30a17')+star(16.2,10,2.1,'#fff')],
+['Pakistan','Asia','Islamabad','Green, white',R(0,0,30,20,'#01411c')+R(0,0,7.5,20,'#fff')+C(19,10,5,'#fff')+C(20.4,9.2,4.2,'#01411c')+star(21.5,6.8,1.7,'#fff')],
+['Israel','Asia','Jerusalem','White, blue',R(0,0,30,20,'#fff')+R(0,2.5,30,2.5,'#0038b8')+R(0,15,30,2.5,'#0038b8')+`<g fill="none" stroke="#0038b8" stroke-width=".55"><polygon points="15,6.4 18.1,11.8 11.9,11.8"/><polygon points="15,13.6 11.9,8.2 18.1,8.2"/></g>`],
+['Saudi Arabia','Asia','Riyadh','Green, white',R(0,0,30,20,'#006c35')+R(8,6,14,2.4,'#fff')+R(9,9.5,12,.7,'#fff')+R(9,13,12,1,'#fff')],
+['Singapore','Asia','Singapore','Red, white',H('#ef3340','#fff')+C(5.5,5,3,'#fff')+C(6.7,5,2.6,'#ef3340')+[[9,3.3],[11,4.8],[10.3,7],[7.8,7],[7.2,4.8]].map(p=>C(p[0]+.4,p[1],.55,'#fff')).join('')],
+['Philippines','Asia','Manila','Blue, red, white, yellow',H('#0038a8','#ce1126')+P('0,0 0,20 15,10','#fff')+C(4,10,1.7,'#fcd116')],
+['Iran','Asia','Tehran','Green, white, red',H('#239f40','#fff','#da0000')+C(15,10,1.6,'#da0000')],
+['Lebanon','Asia','Beirut','Red, white, green',HW(['#ed1c24',1],['#fff',2],['#ed1c24',1])+P('15,5.5 18.5,12.5 11.5,12.5','#00a651')+R(14.6,12.5,.8,1.4,'#8a5a2b')],
+['Qatar','Asia','Doha','Maroon, white',R(0,0,30,20,'#8a1538')+(()=>{let p='0,0 9,0';for(let i=0;i<9;i++)p+=` 12,${i*20/9+1.1} 9,${(i+1)*20/9}`;return P(p+' 0,20','#fff')})()],
+['Kazakhstan','Asia','Astana','Sky blue, yellow',R(0,0,30,20,'#00afca')+C(16,8,3,'#fec50c')+R(2,3,1.3,14,'#fec50c')+R(10,14.5,12,1.2,'#fec50c')],
+['Mongolia','Asia','Ulaanbaatar','Red, blue, yellow',V('#c4272f','#015197','#c4272f')+R(3.3,4,.9,12,'#f9cf02')+C(3.75,6,.9,'#f9cf02')+C(3.75,14,.9,'#f9cf02')],
+['Myanmar','Asia','Naypyidaw','Yellow, green, red',H('#fecb00','#34b233','#ea2839')+star(15,10.5,6.2,'#fff')],
+['Canada','North America','Ottawa','Red, white',VW(['#d52b1e',1],['#fff',2],['#d52b1e',1])+P('15,3.5 16.4,6.5 18.6,5.7 17.8,10.4 19.5,9.6 19,12 15.8,13.2 15.8,16.5 14.2,16.5 14.2,13.2 11,12 10.5,9.6 12.2,10.4 11.4,5.7 13.6,6.5','#d52b1e')],
+['United States','North America','Washington, D.C.','Red, white, blue',(()=>{let o='';for(let i=0;i<13;i++)o+=R(0,i*20/13,30,20/13+.02,i%2?'#fff':'#b22234');o+=R(0,0,12,10.77,'#3c3b6e');for(let r=0;r<5;r++)for(let c=0;c<6;c++)o+=C(1.1+c*2,1+r*2.1,.45,'#fff');return o})()],
+['Mexico','North America','Mexico City','Green, white, red',V('#006847','#fff','#ce1126')+C(15,10,2.4,'#9a6a2f')+C(15,10,1.4,'#6b8e23')],
+['Cuba','North America','Havana','Blue, white, red',(()=>{let o='';for(let i=0;i<5;i++)o+=R(0,i*4,30,4,i%2?'#fff':'#002a8f');return o+P('0,0 13,10 0,20','#cb1515')+star(4,10,2.2,'#fff')})()],
+['Jamaica','North America','Kingston','Green, black, yellow',R(0,0,30,20,'#009b3a')+P('0,0 15,10 0,20','#000')+P('30,0 15,10 30,20','#000')+ln(0,0,30,20,'#fed100',2.6)+ln(30,0,0,20,'#fed100',2.6)+P('0,0 30,0 15,10','#009b3a')+P('0,20 30,20 15,10','#009b3a')],
+['Bahamas','North America','Nassau','Aquamarine, yellow, black',H('#00778b','#ffc72c','#00778b')+P('0,0 12,10 0,20','#000')],
+['Haiti','North America','Port-au-Prince','Blue, red',H('#00209f','#d21034')+R(11,7,8,6,'#fff')+R(13.3,8.5,3.4,3,'#2a7a2a')],
+['Dominican Republic','North America','Santo Domingo','Blue, red, white',R(0,0,15,10,'#002d62')+R(15,0,15,10,'#ce1126')+R(0,10,15,10,'#ce1126')+R(15,10,15,10,'#002d62')+R(13,0,4,20,'#fff')+R(0,8.5,30,3,'#fff')],
+['Costa Rica','North America','San Jose','Blue, white, red',HW(['#002b7f',1],['#fff',1],['#ce1126',2],['#fff',1],['#002b7f',1])],
+['Panama','North America','Panama City','Red, white, blue',R(0,0,15,10,'#fff')+R(15,0,15,10,'#da121a')+R(0,10,15,10,'#072357')+R(15,10,15,10,'#fff')+star(7.5,5,2.6,'#072357')+star(22.5,15,2.6,'#da121a')],
+['Guatemala','North America','Guatemala City','Light blue, white',V('#4997d0','#fff','#4997d0')+C(15,10,2.2,'#6b8e23')],
+['Trinidad and Tobago','North America','Port of Spain','Red, black, white',R(0,0,30,20,'#ce1126')+ln(0,0,30,20,'#fff',7)+ln(0,0,30,20,'#000',4.6)],
+['Brazil','South America','Brasilia','Green, yellow, blue',R(0,0,30,20,'#009b3a')+P('15,1.8 27.2,10 15,18.2 2.8,10','#fedf00')+C(15,10,4.4,'#002776')+`<path d="M10.8 9 Q15 7.8 19.2 11.2" stroke="#fff" stroke-width=".8" fill="none"/>`],
+['Argentina','South America','Buenos Aires','Light blue, white, yellow',H('#74acdf','#fff','#74acdf')+C(15,10,1.7,'#f6b40e')],
+['Colombia','South America','Bogota','Yellow, blue, red',HW(['#fcd116',2],['#003893',1],['#ce1126',1])],
+['Ecuador','South America','Quito','Yellow, blue, red',HW(['#ffdd00',2],['#034ea2',1],['#ed1c24',1])+C(15,10,2.2,'#9a7a3a')],
+['Venezuela','South America','Caracas','Yellow, blue, red',H('#ffcc00','#00247d','#cf142b')+[0,1,2,3,4,5,6,7].map(i=>{const a=Math.PI*(1+i/7);return C(15+Math.cos(a)*5,11.5+Math.sin(a)*3.2,.5,'#fff')}).join('')],
+['Bolivia','South America','Sucre','Red, yellow, green',H('#d52b1e','#f9e300','#007934')],
+['Peru','South America','Lima','Red, white',V('#d91023','#fff','#d91023')],
+['Chile','South America','Santiago','Red, white, blue',R(0,0,30,20,'#fff')+R(0,10,30,10,'#d52b1e')+R(0,0,10,10,'#0039a6')+star(5,5,2.8,'#fff')],
+['Paraguay','South America','Asuncion','Red, white, blue',H('#d52b1e','#fff','#0038a8')+C(15,10,1.7,'#6b8e23')],
+['Australia','Oceania','Canberra','Blue, red, white',R(0,0,30,20,'#012169')+`<g transform="scale(.5)">${UKin()}</g>`+star(7.5,15,2.6,'#fff')+[[22.5,3.5],[26,8],[19,8.5],[22.5,16],[24.5,11.3]].map(p=>star(p[0],p[1],1.1,'#fff')).join('')],
+['New Zealand','Oceania','Wellington','Blue, red, white',R(0,0,30,20,'#012169')+`<g transform="scale(.5)">${UKin()}</g>`+[[22.5,4],[25.5,9],[19.5,9],[22.5,15]].map(p=>star(p[0],p[1],1.4,'#cc142b')+star(p[0],p[1],.75,'#fff')).join('')],
+['Egypt','Africa','Cairo','Red, white, black',H('#ce1126','#fff','#000')+R(14,8.4,2,3.2,'#c09300')],
+['Nigeria','Africa','Abuja','Green, white',V('#008751','#fff','#008751')],
+['Ivory Coast','Africa','Yamoussoukro','Orange, white, green',V('#f77f00','#fff','#009e60')],
+['Mali','Africa','Bamako','Green, yellow, red',V('#14b53a','#fcd116','#ce1126')],
+['Guinea','Africa','Conakry','Red, yellow, green',V('#ce1126','#fcd116','#009460')],
+['Chad','Africa','NDjamena','Blue, yellow, red',V('#002664','#fecb00','#c60c30')],
+['Niger','Africa','Niamey','Orange, white, green',H('#e05206','#fff','#0db02b')+C(15,10,2.2,'#e05206')],
+['Senegal','Africa','Dakar','Green, yellow, red',V('#00853f','#fdef42','#e31b23')+star(15,10,3,'#00853f')],
+['Cameroon','Africa','Yaounde','Green, red, yellow',V('#007a5e','#ce1126','#fcd116')+star(15,10,3,'#fcd116')],
+['Ghana','Africa','Accra','Red, yellow, green',H('#ce1126','#fcd116','#006b3f')+star(15,10,3.4,'#000')],
+['Ethiopia','Africa','Addis Ababa','Green, yellow, red',H('#078930','#fcdd09','#da121a')+C(15,10,3.6,'#0f47af')+star(15,10,2.6,'#fcdd09')],
+['Kenya','Africa','Nairobi','Black, red, green',R(0,0,30,6,'#000')+R(0,6,30,1,'#fff')+R(0,7,30,6,'#bb0000')+R(0,13,30,1,'#fff')+R(0,14,30,6,'#006600')+`<ellipse cx="15" cy="10" rx="2.5" ry="5.6" fill="#bb0000" stroke="#fff" stroke-width=".5"/>`+`<ellipse cx="15" cy="10" rx="1" ry="3.2" fill="#fff"/>`],
+['Morocco','Africa','Rabat','Red, green',R(0,0,30,20,'#c1272d')+`<polygon points="15,5.4 16.4,9.2 20.4,9.3 17.2,11.7 18.4,15.5 15,13.2 11.6,15.5 12.8,11.7 9.6,9.3 13.6,9.2" fill="none" stroke="#006233" stroke-width=".7"/>`],
+['Algeria','Africa','Algiers','Green, white, red',R(0,0,15,20,'#006233')+R(15,0,15,20,'#fff')+C(15,10,4.6,'#d21034')+C(16.2,10,3.7,'#fff')+star(16.8,10,2,'#d21034')],
+['Tunisia','Africa','Tunis','Red, white',R(0,0,30,20,'#e70013')+C(15,10,5.2,'#fff')+C(15,10,4,'#e70013')+C(15.9,10,3.3,'#fff')+star(16.4,10,1.9,'#e70013')],
+['South Africa','Africa','Pretoria','Red, blue, green, yellow, black',R(0,0,30,10,'#de3831')+R(0,10,30,10,'#002395')+`<g fill="none"><path d="M0 0 L10 10 L0 20 M10 10 H30" stroke="#fff" stroke-width="6"/><path d="M0 0 L10 10 L0 20 M10 10 H30" stroke="#007a4d" stroke-width="3.2"/></g>`+P('0,2.6 7,10 0,17.4','#ffb612')+P('0,4.4 5.2,10 0,15.6','#000')],
+['Rwanda','Africa','Kigali','Blue, yellow, green',HW(['#00a1de',2],['#fad201',1],['#20603d',1])+C(24,5,2,'#e5be01')],
+['Somalia','Africa','Mogadishu','Light blue, white',R(0,0,30,20,'#4189dd')+star(15,10.4,5.2,'#fff')],
+['Madagascar','Africa','Antananarivo','White, red, green',R(0,0,30,20,'#007e3a')+R(0,0,30,10,'#fc3d32')+R(0,0,10,20,'#fff')],
+['Mauritius','Africa','Port Louis','Red, blue, yellow, green',H('#ea2839','#1a206d','#ffd500','#00a551')],
+['Angola','Africa','Luanda','Red, black, yellow',H('#cc092f','#000')+`<path d="M11 14 A4.2 4.2 0 0 1 19 14 Z" fill="#ffcb00"/>`+star(15,9.5,1.7,'#ffcb00')],
+['Bosnia and Herzegovina','Europe','Sarajevo','Blue, yellow, white',R(0,0,30,20,'#002f6c')+P('8,0 22,0 22,14','#fecb00')+[[7.5,0],[9.5,1.5],[11.5,3],[13.5,4.5],[15.5,6],[17.5,7.5],[19.5,9]].map(p=>star(p[0]+.4,p[1]+1,.8,'#fff')).join('')],
+['Malta','Europe','Valletta','White, red',V('#fff','#cf142b')+R(2,2,3.2,3.2,'#aaa')],
+['Slovenia','Europe','Ljubljana','White, blue, red',H('#fff','#0054a6','#e00000')+`<path d="M8 3 H13 V8 Q13 10.5 10.5 11.5 Q8 10.5 8 8 Z" fill="#0054a6" stroke="#e00000" stroke-width=".4"/>`]
+];
+
+const ALIAS={'usa':'United States','us':'United States','america':'United States','uk':'United Kingdom','britain':'United Kingdom','england':'United Kingdom','holland':'Netherlands','czech republic':'Czechia','cote d\'ivoire':'Ivory Coast','bosnia':'Bosnia and Herzegovina','trinidad':'Trinidad and Tobago','dr':'Dominican Republic'};
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const DEF={guesses:6,blur:14,style:'blur',hints:'1',input:'type',choices:6,limit:0,pen:0,cats:null,acc:'#e0457b',theme:'dark',showTimer:true,showStats:true,startHint:true,auto:false,level:'normal'};
+const PRE={easy:{guesses:8,blur:8,style:'blur',hints:'1',startHint:true,input:'choice',choices:4,limit:0,pen:0},
+ normal:{guesses:6,blur:14,style:'blur',hints:'1',startHint:true,input:'type',limit:0,pen:0},
+ hard:{guesses:5,blur:30,style:'zoom',hints:'1',startHint:false,input:'type',limit:0,pen:2},
+ extreme:{guesses:3,blur:40,style:'tiles',hints:'0',startHint:false,input:'type',limit:60,pen:5}};
+let O=Object.assign({},DEF,store.get('flagle.o',{}));
+let ST=Object.assign({times:[],played:0,won:0,seen:[]},store.get('flagle.stats',{}));
+const save=()=>{store.set('flagle.o',O);store.set('flagle.stats',ST)};
+const cats=()=>[...new Set(FLAGS.map(f=>f[1]))];
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+function hs(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);return(h^=h>>>16)>>>0}
+function rng(seed){let s=seed>>>0||1;return()=>{s=Math.imul(s^s>>>15,2246822507)^Math.imul(s^s>>>13,3266489909);return((s^=s>>>16)>>>0)/4294967296}}
+const SORTED=FLAGS.slice().sort((a,b)=>a[0]<b[0]?-1:1);
+const flagFromSeed=s=>SORTED[hs(s)%SORTED.length];
+const todaySeed=()=>{const d=new Date();return 'D'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fmt=ms=>{ms=Math.max(0,ms);const m=Math.floor(ms/60000),s=Math.floor(ms%60000/1000),c=Math.floor(ms%1000/10);return m+':'+String(s).padStart(2,'0')+'.'+String(c).padStart(2,'0')};
+const wordsOf=f=>f[3].toLowerCase().replace(/ and /g,',').split(/[,\s]+/).filter(Boolean);
+let MODE='random',SEED='',G=null,pool=[],CH=[],guesses=[],over=false,started=false,tStart=0,tRaf=0,elapsed=0,penalty=0,tileOrder=[];
+const TILE_C=6,TILE_R=4;
+function currentPool(){const sel=O.cats||cats();return FLAGS.filter(f=>sel.includes(f[1]))}
+function randomSeed(){const rs=()=>Math.random().toString(36).slice(2,8);
+ for(let pass=0;pass<2;pass++){for(let i=0;i<800;i++){const s=rs(),g=flagFromSeed(s);if(pool.includes(g)&&(pass||!ST.seen.includes(g[0])))return s}ST.seen=[]}
+ return rs()}
+function hintsFor(g){return[['Continent',g[1]],['Colours',g[3]],['Capital',g[2]],['Starts with',g[0][0]],['Letters',g[0].replace(/ /g,'').length+(g[0].includes(' ')?' (not counting spaces)':'')]]}
+function applyReveal(level){
+ const max=O.guesses,frac=Math.max(0,1-level/max),svg=$('flag'),tl=$('tiles');
+ svg.style.filter='';svg.style.transform='';tl.hidden=true;
+ if(O.style==='tiles'){tl.hidden=false;const n=TILE_C*TILE_R,show=Math.round(n*(1-frac));
+  tl.style.gridTemplateColumns=`repeat(${TILE_C},1fr)`;tl.style.gridTemplateRows=`repeat(${TILE_R},1fr)`;
+  tl.innerHTML=Array.from({length:n},(_,i)=>`<b class="${tileOrder.indexOf(i)<show?'off':''}"></b>`).join('');return}
+ const px=O.blur*frac*frac;let f=`blur(${px.toFixed(1)}px)`;
+ if(O.style==='gray')f+=` grayscale(${frac})`;
+ svg.style.filter=f;
+ if(O.style==='zoom'){const r=rng(hs(SEED+'z'));svg.style.transformOrigin=`${20+r()*60}% ${20+r()*60}%`;svg.style.transform=`scale(${1+frac*3})`}
+}
+function newFlag(mode,seed){
+ if(typeof mode!=='string')mode='random';
+ if(mode==='daily')seed=todaySeed();
+ else if(mode==='seed'){seed=(seed||'').trim();if(!seed)return}
+ else{pool=currentPool();if(!pool.length){O.cats=null;pool=currentPool()}seed=randomSeed()}
+ MODE=mode;SEED=seed;G=flagFromSeed(seed);if(mode!=='random')pool=FLAGS;
+ if(mode==='random')ST.seen.push(G[0]);
+ over=false;guesses=[];penalty=0;started=false;clearInterval(tRaf);elapsed=0;$('result').innerHTML='';
+ const r=rng(hs(seed+'ch'));
+ CH=pool.filter(g=>g!==G).map(g=>[r(),g[0]]).sort((a,b)=>a[0]-b[0]).slice(0,Math.max(2,O.choices-1)).map(a=>a[1]);CH.push(G[0]);CH.sort();
+ const tr=rng(hs(seed+'t'));tileOrder=Array.from({length:TILE_C*TILE_R},(_,i)=>[tr(),i]).sort((a,b)=>a[0]-b[0]).map(a=>a[1]);
+ $('flag').innerHTML=G[4];
+ $('seedShow').textContent=seed;$('seedMsg').textContent='';
+ $('mode').textContent=mode==='daily'?'DAILY FLAG':mode==='seed'?'SEED RUN':'RANDOM FLAG';
+ ['R','D','S'].forEach((k,i)=>$('m'+k).classList.toggle('on',mode===['random','daily','seed'][i]));
+ if(mode==='daily'){const d=store.get('flagle.daily',null);if(d&&d.seed===seed){guesses=d.guesses.slice(0,O.guesses);if(d.done){over=true;elapsed=d.time;finishText(d.win,false,d.time)}}}
+ $('timer').textContent=fmt(elapsed);$('timer').classList.remove('run');
+ render();
+ if(!over&&O.input==='choice')startTimer();
+}
+function startTimer(){if(started||over)return;started=true;tStart=performance.now();clearInterval(tRaf);tRaf=setInterval(tick,30);tick()}
+function tick(){if(over||!started)return;elapsed=performance.now()-tStart+penalty*1000;
+ if(O.limit>0&&elapsed>=O.limit*1000){elapsed=O.limit*1000;finish(false,true);return}
+ $('timer').textContent=fmt(elapsed);$('timer').classList.add('run')}
+function rowHtml(g){if(!g)return'<div class="row"></div>';
+ const gf=FLAGS.find(f=>f[0]===g),ok=g===G[0];
+ let note='✗',cls='bad';
+ if(ok){note='✓';cls='good'}
+ else if(gf){const sameC=gf[1]===G[1],shared=wordsOf(gf).filter(w=>wordsOf(G).includes(w)).length;
+  if(sameC||shared>=2){cls='close';note=sameC&&shared>=2?'same continent · similar colours':sameC?'same continent':'similar colours'}}
+ return`<div class="row ${cls}"><span>${esc(g)}</span><small>${note}</small></div>`}
+function render(){
+ const n=O.guesses;
+ $('guessCount').textContent=`${guesses.length} of ${n} guesses used`;
+ $('rows').innerHTML=Array.from({length:n},(_,i)=>rowHtml(guesses[i])).join('');
+ const H=hintsFor(G),shown=[];
+ if(O.hints!=='0'){const k=guesses.length+(O.startHint?1:0);for(let i=0;i<k&&i<H.length;i++)shown.push(H[i])}
+ if(over&&O.hints!=='0')for(let i=shown.length;i<H.length;i++)shown.push(H[i]);
+ $('hints').innerHTML=shown.map(h=>`<div><span>${h[0]}:</span> <b>${esc(h[1])}</b></div>`).join('');
+ applyReveal(over?O.guesses:guesses.length);
+ $('timer').style.display=O.showTimer?'':'none';$('statsCard').style.display=O.showStats?'':'none';
+ buildInput();stats();
+}
+function buildInput(){const a=$('inputArea');
+ if(over){a.innerHTML='<div class="inputbar"><button class="btn" style="flex:1;padding:13px" id="nx">Next flag →</button></div>';$('nx').onclick=()=>newFlag('random');return}
+ if(O.input==='choice'){
+  a.innerHTML=`<div class="choices">${CH.map(n=>`<button ${guesses.includes(n)?'disabled':''} data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>`;
+  a.querySelectorAll('button').forEach(b=>b.onclick=()=>submit(b.dataset.n));return}
+ a.innerHTML='<div class="inputbar"><div id="sugg"></div><input type="text" id="gi" placeholder="Type a country to start the timer…" autocomplete="off" autocapitalize="words"><button class="btn" id="gb">✓</button></div>';
+ const gi=$('gi'),sg=$('sugg');
+ const match=v=>{v=v.toLowerCase().trim();if(!v)return[];const out=[];FLAGS.forEach(f=>{if(!guesses.includes(f[0])&&f[0].toLowerCase().includes(v))out.push(f[0])});
+  Object.keys(ALIAS).forEach(k=>{if(k.startsWith(v)&&!out.includes(ALIAS[k])&&!guesses.includes(ALIAS[k]))out.push(ALIAS[k])});return out.slice(0,6)};
+ gi.oninput=()=>{if(gi.value)startTimer();const m=match(gi.value);sg.style.display=m.length?'block':'none';sg.innerHTML=m.map(n=>`<div>${esc(n)}</div>`).join('');
+  sg.querySelectorAll('div').forEach(d=>d.onclick=()=>{gi.value=d.textContent;sg.style.display='none';gi.focus()})};
+ const go=()=>{const v=gi.value.trim().toLowerCase();let m=FLAGS.find(f=>f[0].toLowerCase()===v);if(!m&&ALIAS[v])m=FLAGS.find(f=>f[0]===ALIAS[v]);
+  if(!m){gi.style.borderColor='var(--bad)';setTimeout(()=>gi.style.borderColor='',500);return}
+  if(guesses.includes(m[0])){gi.value='';return}submit(m[0])};
+ gi.onkeydown=e=>{if(e.key==='Enter')go()};$('gb').onclick=go;gi.focus();
+}
+function submit(name){if(over)return;startTimer();guesses.push(name);if(MODE==='daily')saveDaily(false);
+ if(name===G[0]){elapsed=performance.now()-tStart+penalty*1000;return finish(true)}
+ penalty+=+O.pen;if(guesses.length>=O.guesses)return finish(false);render()}
+function saveDaily(done,win,t){store.set('flagle.daily',{seed:SEED,guesses,done:!!done,win:!!win,time:t||0})}
+function finishText(win,timeout,t){
+ $('result').innerHTML=win?`<div class="result win">Solved in<big>${fmt(t)}</big>${guesses.length} guess${guesses.length>1?'es':''} · ${esc(G[0])}<br><small style="color:var(--mute)">${esc(G[2])} · ${esc(G[1])}</small></div>`
+  :`<div class="result lose">${timeout?'Time’s up! ':''}It was<big>${esc(G[0])}</big><small style="color:var(--mute)">${esc(G[2])} · ${esc(G[1])}</small></div>`}
+function finish(win,timeout){if(over)return;over=true;clearInterval(tRaf);
+ const t=elapsed;if(MODE==='daily')saveDaily(true,win,t);
+ $('timer').textContent=fmt(t);$('timer').classList.remove('run');
+ ST.played++;if(win){ST.won++;ST.times.push(t)}else ST.times.push(null);ST.times=ST.times.slice(-200);
+ finishText(win,timeout,t);save();render();
+ if(win&&O.auto)setTimeout(()=>{if(over)newFlag('random')},2500)}
+function stats(){const w=ST.times.filter(t=>t!=null);
+ $('sBest').textContent=w.length?fmt(Math.min(...w)):'–';$('sWorst').textContent=w.length?fmt(Math.max(...w)):'–';
+ $('sAvg').textContent=w.length?fmt(w.reduce((a,b)=>a+b,0)/w.length):'–';$('sWins').textContent=ST.won+'/'+ST.played;
+ $('bestLine').textContent=w.length?'Best '+fmt(Math.min(...w)):'No best yet';
+ const last=ST.times.slice(-10).reverse(),b=w.length?Math.min(...w):0;
+ $('hist').innerHTML=last.length?last.map((t,i)=>t==null?`<div class="f"><span>#${ST.times.length-i}</span><span>missed</span></div>`:`<div class="${w.length>1&&t===b?'b':''}"><span>#${ST.times.length-i}</span><span>${fmt(t)}${w.length>1&&t===b?' ★ best':''}</span></div>`).join(''):'<div><span>No flags solved yet</span></div>'}
+function theme(){const r=document.documentElement.style;r.setProperty('--acc',O.acc);
+ const T={dark:['#0f1115','#171a21','#262b36','#2f3542','#e8ebf2','#8a93a6'],light:['#eef0f5','#ffffff','#e4e7ef','#cfd4e0','#14171f','#667085'],black:['#000','#0a0a0c','#17181d','#25262e','#f0f0f5','#80869a']}[O.theme]||[];
+ ['--bg','--card','--key','--line','--text','--mute'].forEach((k,i)=>r.setProperty(k,T[i]));
+ r.setProperty('color-scheme',O.theme==='light'?'light':'dark');document.body.style.background='var(--bg)'}
+function openSet(){const m={oGuesses:'guesses',oBlur:'blur',oStyle:'style',oHints:'hints',oInput:'input',oChoices:'choices',oLimit:'limit',oPen:'pen',oAcc:'acc',oTheme:'theme'};
+ for(const k in m)$(k).value=O[m[k]];
+ const b={oAuto:'auto',oShowTimer:'showTimer',oShowStats:'showStats',oStart:'startHint'};for(const k in b)$(k).checked=O[b[k]];
+ const sel=O.cats||cats();$('oCats').innerHTML=cats().map(c=>`<label><input type="checkbox" value="${esc(c)}" ${sel.includes(c)?'checked':''}><span>${esc(c)}</span></label>`).join('');
+ $('dSet').showModal()}
+function saveSet(){
+ for(const [k,v] of Object.entries({oGuesses:'guesses',oBlur:'blur',oChoices:'choices',oLimit:'limit',oPen:'pen'}))O[v]=+$(k).value||0;
+ for(const [k,v] of Object.entries({oStyle:'style',oHints:'hints',oInput:'input',oAcc:'acc',oTheme:'theme'}))O[v]=$(k).value;
+ for(const [k,v] of Object.entries({oAuto:'auto',oShowTimer:'showTimer',oShowStats:'showStats',oStart:'startHint'}))O[v]=$(k).checked;
+ O.guesses=Math.min(12,Math.max(1,O.guesses));O.choices=Math.min(12,Math.max(3,O.choices));O.level='custom';syncLevel();
+ O.cats=[...document.querySelectorAll('#oCats input:checked')].map(i=>i.value);if(!O.cats.length||O.cats.length===cats().length)O.cats=null;
+ save();theme();$('dSet').close();newFlag('random')}
+function syncLevel(){document.querySelectorAll('#lv button').forEach(b=>b.classList.toggle('on',b.dataset.l===O.level))}
+$('bSave').onclick=saveSet;$('bSet').onclick=openSet;$('bHelp').onclick=()=>$('dHelp').showModal();
+$('bStats').onclick=()=>$('statsCard').scrollIntoView({behavior:'smooth'});
+$('bNew').onclick=()=>{if(!over&&started){ST.played++;ST.times.push(null);save()}newFlag('random')};
+$('bReset').onclick=()=>{ST={times:[],played:0,won:0,seen:[]};save();$('dSet').close();newFlag('random')};
+document.querySelectorAll('#lv button').forEach(b=>b.onclick=()=>{Object.assign(O,PRE[b.dataset.l]);O.level=b.dataset.l;save();syncLevel();MODE==='daily'?newFlag('daily'):MODE==='seed'?newFlag('seed',SEED):newFlag('random')});
+if(PRE[O.level])Object.assign(O,PRE[O.level]);syncLevel();
+$('mR').onclick=()=>newFlag('random');$('mD').onclick=()=>newFlag('daily');
+$('mS').onclick=()=>newFlag('seed',$('seedIn').value||SEED);$('seedIn').onkeydown=e=>{if(e.key==='Enter')newFlag('seed',$('seedIn').value)};
+$('cpSeed').onclick=()=>{try{navigator.clipboard.writeText(SEED).then(()=>{$('seedMsg').textContent='copied'},()=>{$('seedMsg').textContent='select the seed to copy'})}catch(e){$('seedMsg').textContent='select the seed to copy'}};
+theme();{let hh='';try{hh=decodeURIComponent(location.hash.slice(1))}catch(e){}hh?newFlag('seed',hh):newFlag('random')}
+</script></body></html>

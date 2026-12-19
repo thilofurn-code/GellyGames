@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mathgle</title>
+<style>:root{color-scheme:dark;--bg:#0f1115;--card:#171a21;--key:#262b36;--line:#2f3542;--text:#e8ebf2;--mute:#8a93a6;--acc:#4f6df0;--good:#2fb36b;--bad:#c2495a;--warn:#d9a441}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font-family:system-ui,Segoe UI,sans-serif;display:flex;justify-content:center;padding:14px max(14px,env(safe-area-inset-left,0px)) 40px}
+.wrap{width:100%;max-width:440px}
+.gghome{display:inline-flex;align-items:center;gap:6px;margin:0 0 10px;padding:8px 16px;border-radius:999px;background:#6b4df0;color:#fff;font:700 14px system-ui,sans-serif;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.3)}.gghome:hover{filter:brightness(1.1)}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+h1{font-size:24px;margin:0;display:flex;gap:8px;align-items:center}
+h1 i{min-width:28px;height:28px;border-radius:8px;background:var(--acc);display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:16px;color:#fff;font-weight:700}
+.ib{background:none;border:0;color:var(--mute);font-size:20px;cursor:pointer;margin-left:8px}.ib:hover{color:var(--text)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:12px}
+.top{display:flex;justify-content:space-between;font:11px ui-monospace,monospace;letter-spacing:.08em;color:var(--mute);text-transform:uppercase}
+.q{font-size:19px;font-weight:700;margin:8px 0 12px}
+.hint{margin-top:12px;font-size:14px;line-height:1.6}.hint span{color:var(--mute)}
+.foot{display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:13px;color:var(--mute)}
+.foot button,.mini{background:var(--key);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:6px 12px;cursor:pointer;font:13px system-ui,sans-serif}
+.modes{display:flex;gap:6px;margin-bottom:10px}
+.modes button{flex:1;background:var(--key);color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:8px 4px;cursor:pointer;font:600 13px system-ui,sans-serif}
+.modes button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.timerrow{display:flex;justify-content:space-between;align-items:baseline;margin:4px 2px 10px}
+#timer{font:700 40px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.02em;color:var(--mute)}#timer.run{color:var(--text)}
+.best{font:13px ui-monospace,monospace;color:var(--mute)}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:12px;padding:12px 18px;font:700 16px system-ui,sans-serif;cursor:pointer}
+.btn.sec{background:var(--key);color:var(--text);border:1px solid var(--line)}
+.result{text-align:center;border-radius:14px;padding:14px;margin-top:12px;line-height:1.5}
+.result big{display:block;font:700 30px ui-monospace,monospace}
+.result.win{background:rgba(47,179,107,.2);border:1px solid var(--good)}.result.lose{background:rgba(194,73,90,.18);border:1px solid var(--bad)}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;margin:8px 0 12px}
+.grid4 b{display:block;font:700 15px ui-monospace,monospace}.grid4 span{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+h3{margin:0 0 6px;font-size:13px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em}
+.hist{font:13px ui-monospace,monospace;display:grid;gap:3px}.hist div{display:flex;justify-content:space-between}.hist .b{color:var(--good)}.hist .f{color:var(--bad)}
+dialog{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:18px;max-width:420px;width:calc(100% - 28px);max-height:88vh;overflow:auto;padding:18px}
+dialog::backdrop{background:rgba(0,0,0,.6)}dialog h2{margin:0 0 10px}
+dialog label{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;font-size:14px}
+dialog input[type=number],dialog select{background:var(--key);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;max-width:55%}dialog input[type=number]{width:80px}
+.good{background:rgba(47,179,107,.28)!important;border-color:var(--good)!important}.close{background:rgba(217,164,65,.26)!important;border-color:var(--warn)!important}.bad{background:rgba(194,73,90,.18)!important;border-color:var(--bad)!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.board{display:grid;gap:6px}.mrow{display:grid;gap:5px}.mt{aspect-ratio:1;max-height:46px;display:flex;align-items:center;justify-content:center;border:2px solid var(--line);border-radius:8px;font:700 20px ui-monospace,monospace}.mt.fill{border-color:var(--mute)}.mt.good,.mt.close,.mt.bad{border-width:2px}
+#keys{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}#keys button{background:var(--key);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:12px 0;font:700 18px ui-monospace,monospace;cursor:pointer}#keys .wide{grid-column:span 2}#keys .go{background:var(--acc);color:#fff;border-color:var(--acc)}</style></head><body>
+<div class="wrap">
+<a href="index.html" class="gghome">&#127968; GellyGames Hub</a>
+<header><h1><i>&#8721;</i>Mathgle</h1><div><button class="ib" id="bStats" title="Stats">&#9636;</button><button class="ib" id="bHelp" title="How to play">?</button><button class="ib" id="bSet" title="Settings">&#9881;</button></div></header>
+<div class="modes" id="lv"></div>
+<div class="modes"><button id="mR">Random</button><button id="mD">Daily</button></div>
+<div class="card">
+ <div class="top"><span>THE EQUATION ROOM</span><span id="mode">RANDOM</span></div>
+ <div class="q">Find the hidden equation.</div>
+ <div id="stage"></div>
+ <div class="hint" id="hints"></div>
+ <div id="result"></div>
+ <div class="foot"><span id="info"></span><button id="bNew">New round</button></div>
+</div>
+<div class="timerrow"><div id="timer">0:00.00</div><div class="best" id="bestLine">No best yet</div></div>
+<div id="play"><div id="keys"></div></div>
+<div class="card" id="statsCard" style="margin-top:14px"><h3>Stats</h3>
+ <div class="grid4"><div><b id="sBest">–</b><span>Best</span></div><div><b id="sWorst">–</b><span>Worst</span></div><div><b id="sAvg">–</b><span>Average</span></div><div><b id="sWins">0/0</b><span>Won</span></div></div>
+ <h3>Last 10 times</h3><div class="hist" id="hist"></div></div>
+</div>
+<dialog id="dHelp"><h2>How to play</h2><p>Guess a true equation with the right number of characters. After each guess, tiles turn <b style="color:var(--good)">green</b> (right character, right spot), <b style="color:var(--warn)">yellow</b> (in the equation, wrong spot) or dark red (not in it).</p><p>Multiplication and division happen before addition and subtraction. Numbers cannot start with 0.</p><button class="btn" onclick="this.closest('dialog').close()">Got it</button></dialog>
+<dialog id="dSet"><h2>Settings</h2><div id="setBody"></div><div style="display:flex;gap:8px;margin-top:16px"><button class="btn sec" id="bReset" style="padding:10px">Clear stats</button><button class="btn" id="bSave" style="padding:10px;flex:1">Save &amp; new round</button></div></dialog>
+<script>
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+function hs(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);return(h^=h>>>16)>>>0}
+function rng(seed){let s=seed>>>0||1;return()=>{s=Math.imul(s^s>>>15,2246822507)^Math.imul(s^s>>>13,3266489909);return((s^=s>>>16)>>>0)/4294967296}}
+const fmt=ms=>{ms=Math.max(0,ms);const m=Math.floor(ms/60000),s=Math.floor(ms%60000/1000),c=Math.floor(ms%1000/10);return m+':'+String(s).padStart(2,'0')+'.'+String(c).padStart(2,'0')};
+const todaySeed=()=>{const d=new Date();return 'D'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+/* ---- shared game shell ---- */
+const GG={over:false,started:false,t0:0,raf:0,elapsed:0,penalty:0,mode:'random',seed:''};
+let O,ST;
+GG.init=function(){
+ O=Object.assign({},CFG.def,store.get(CFG.id+'.o',{}));
+ ST=Object.assign({times:[],played:0,won:0},store.get(CFG.id+'.stats',{}));
+ if(CFG.presets[O.level])Object.assign(O,CFG.presets[O.level]);
+ $('lv').innerHTML=Object.keys(CFG.presets).map(k=>`<button data-l="${k}">${k[0].toUpperCase()+k.slice(1)}</button>`).join('');
+ document.querySelectorAll('#lv button').forEach(b=>b.onclick=()=>{Object.assign(O,CFG.presets[b.dataset.l]);O.level=b.dataset.l;GG.save();GG.syncLevel();GG.newRound(GG.mode)});
+ $('mR').onclick=()=>GG.newRound('random');$('mD').onclick=()=>GG.newRound('daily');
+ $('bNew').onclick=()=>{if(!GG.over&&GG.started){ST.played++;ST.times.push(null);GG.save()}GG.newRound('random')};
+ $('bHelp').onclick=()=>$('dHelp').showModal();$('bSet').onclick=GG.openSet;$('bSave').onclick=GG.saveSet;
+ $('bStats').onclick=()=>$('statsCard').scrollIntoView({behavior:'smooth'});
+ $('bReset').onclick=()=>{ST={times:[],played:0,won:0};GG.save();$('dSet').close();GG.newRound('random')};
+ GG.syncLevel();GG.theme();GG.newRound('random');
+};
+GG.save=()=>{store.set(CFG.id+'.o',O);store.set(CFG.id+'.stats',ST)};
+GG.syncLevel=()=>document.querySelectorAll('#lv button').forEach(b=>b.classList.toggle('on',b.dataset.l===O.level));
+GG.theme=()=>{document.documentElement.style.setProperty('--acc',CFG.accent)};
+GG.newRound=function(mode){
+ GG.mode=mode==='daily'?'daily':'random';
+ GG.seed=GG.mode==='daily'?todaySeed():Math.random().toString(36).slice(2,9);
+ GG.over=false;GG.started=false;clearInterval(GG.raf);GG.elapsed=0;GG.penalty=0;
+ $('result').innerHTML='';$('timer').textContent=fmt(0);$('timer').classList.remove('run');
+ $('mode').textContent=GG.mode==='daily'?'DAILY':'RANDOM';
+ $('mR').classList.toggle('on',GG.mode==='random');$('mD').classList.toggle('on',GG.mode==='daily');
+ CFG.start(GG.seed);GG.stats();
+};
+GG.startTimer=function(){if(GG.started||GG.over)return;GG.started=true;GG.t0=performance.now();GG.raf=setInterval(GG.tick,30);GG.tick()};
+GG.tick=function(){if(GG.over||!GG.started)return;GG.elapsed=performance.now()-GG.t0+GG.penalty*1000;
+ if(O.limit>0&&GG.elapsed>=O.limit*1000){GG.elapsed=O.limit*1000;GG.finish(false,true);return}
+ $('timer').textContent=fmt(GG.elapsed);$('timer').classList.add('run')};
+GG.finish=function(win,timeout){if(GG.over)return;GG.over=true;clearInterval(GG.raf);
+ if(win&&GG.started)GG.elapsed=performance.now()-GG.t0+GG.penalty*1000;
+ const t=GG.elapsed;$('timer').textContent=fmt(t);$('timer').classList.remove('run');
+ ST.played++;if(win){ST.won++;ST.times.push(t)}else ST.times.push(null);ST.times=ST.times.slice(-200);GG.save();
+ $('result').innerHTML=win?`<div class="result win">Solved in<big>${fmt(t)}</big>${CFG.winText()}</div>`:`<div class="result lose">${timeout?'Time’s up! ':''}${CFG.loseText()}</div>`;
+ GG.stats();if(CFG.onOver)CFG.onOver(win)};
+GG.stats=function(){const w=ST.times.filter(t=>t!=null);
+ $('sBest').textContent=w.length?fmt(Math.min(...w)):'–';$('sWorst').textContent=w.length?fmt(Math.max(...w)):'–';
+ $('sAvg').textContent=w.length?fmt(w.reduce((a,b)=>a+b,0)/w.length):'–';$('sWins').textContent=ST.won+'/'+ST.played;
+ $('bestLine').textContent=w.length?'Best '+fmt(Math.min(...w)):'No best yet';
+ const last=ST.times.slice(-10).reverse(),b=w.length?Math.min(...w):0;
+ $('hist').innerHTML=last.length?last.map((t,i)=>t==null?`<div class="f"><span>#${ST.times.length-i}</span><span>missed</span></div>`:`<div class="${w.length>1&&t===b?'b':''}"><span>#${ST.times.length-i}</span><span>${fmt(t)}${w.length>1&&t===b?' ★ best':''}</span></div>`).join(''):'<div><span>Nothing solved yet</span></div>'};
+GG.openSet=function(){
+ $('setBody').innerHTML=CFG.schema.map(s=>s.type==='check'?`<label>${s.label}<input type="checkbox" id="o_${s.k}" ${O[s.k]?'checked':''}></label>`:s.type==='select'?`<label>${s.label}<select id="o_${s.k}">${s.opts.map(o=>`<option value="${o[0]}" ${String(O[s.k])===String(o[0])?'selected':''}>${o[1]}</option>`).join('')}</select></label>`:`<label>${s.label}<input type="number" id="o_${s.k}" min="${s.min}" max="${s.max}" value="${O[s.k]}"></label>`).join('');
+ $('dSet').showModal()};
+GG.saveSet=function(){
+ CFG.schema.forEach(s=>{const el=$('o_'+s.k);if(s.type==='check')O[s.k]=el.checked;else if(s.type==='select')O[s.k]=isNaN(+el.value)?el.value:+el.value;else O[s.k]=Math.min(s.max,Math.max(s.min,+el.value||0))});
+ O.level='custom';GG.save();GG.syncLevel();$('dSet').close();GG.newRound('random')};
+
+
+const CFG={id:'mathgle',accent:'#e0a020',
+ def:{len:8,guesses:6,add:true,sub:true,mul:true,div:true,limit:0,pen:0,level:'normal'},
+ presets:{easy:{len:6,guesses:7,add:true,sub:true,mul:false,div:false,limit:0},normal:{len:8,guesses:6,add:true,sub:true,mul:true,div:true,limit:0},hard:{len:9,guesses:5,add:true,sub:true,mul:true,div:true,limit:0},extreme:{len:10,guesses:4,add:true,sub:true,mul:true,div:true,limit:120}},
+ schema:[{type:'number',k:'len',label:'Equation length',min:5,max:12},{type:'number',k:'guesses',label:'Max guesses',min:1,max:10},{type:'check',k:'add',label:'Use +'},{type:'check',k:'sub',label:'Use −'},{type:'check',k:'mul',label:'Use ×'},{type:'check',k:'div',label:'Use ÷'},{type:'number',k:'limit',label:'Time limit (sec, 0 = none)',min:0,max:900}],
+ start:s=>newMath(s),winText:()=>`${rows.length} guess${rows.length>1?'es':''} · ${T.replace(/\*/g,'×').replace(/\//g,'÷')}`,loseText:()=>`It was<big>${T.replace(/\*/g,'×').replace(/\//g,'÷')}</big>`};
+const disp=c=>c==='*'?'×':c==='/'?'÷':c;
+function evalExpr(s,exact){if(!/^\d+([+\-*\/]\d+)*$/.test(s)||/(^|[+\-*\/])0\d/.test(s))return NaN;
+ const t=s.match(/\d+|[+\-*\/]/g);const terms=[],ops=[];let cur=+t[0];
+ for(let i=1;i<t.length;i+=2){const op=t[i],n=+t[i+1];
+  if(op==='*')cur*=n;else if(op==='/'){if(n===0)return NaN;if(exact&&cur%n)return NaN;cur/=n}else{terms.push(cur);ops.push(op);cur=n}}
+ terms.push(cur);let r=terms[0];for(let i=0;i<ops.length;i++)r=ops[i]==='+'?r+terms[i+1]:r-terms[i+1];return r}
+function validEq(s){const p=s.split('=');if(p.length!==2)return false;const a=evalExpr(p[0]),b=evalExpr(p[1]);return !isNaN(a)&&!isNaN(b)&&Math.abs(a-b)<1e-9}
+function gen(L,ops,r){const pick=a=>a[Math.floor(r()*a.length)];
+ for(let n=0;n<60000;n++){const k=L>=10?2+Math.floor(r()*2):L>=9?1+Math.floor(r()*3):L>=7?1+Math.floor(r()*2):1;
+  let e=String(1+Math.floor(r()*(L>=9?200:30)));for(let i=0;i<k;i++)e+=pick(ops)+String(1+Math.floor(r()*(L>=9?60:12)));
+  const v=evalExpr(e,true);if(isNaN(v)||v<1||v!==Math.floor(v))continue;const s=e+'='+v;if(s.length===L&&!/\d\s/.test(s))return s}
+ return null}
+let T='',rows=[],cur='',keyState={},L=8,msg='';
+function newMath(seed){const r=rng(hs(seed+'m'));L=O.len;const ops=[];if(O.add)ops.push('+');if(O.sub)ops.push('-');if(O.mul)ops.push('*');if(O.div)ops.push('/');
+ let o=ops.length?ops:['+'];T=gen(L,o,r)||gen(L,['+','-','*','/'],r)||'1+1=2';L=T.length;
+ rows=[];cur='';keyState={};msg='';render()}
+function score(g,a){const res=Array(a.length).fill('bad'),left={};for(let i=0;i<a.length;i++){if(g[i]===a[i])res[i]='good';else left[a[i]]=(left[a[i]]||0)+1}
+ for(let i=0;i<a.length;i++){if(res[i]==='good')continue;if(left[g[i]]>0){res[i]='close';left[g[i]]--}}return res}
+function render(){
+ let h='<div class="board">';
+ for(let r=0;r<O.guesses;r++){h+='<div class="mrow" style="grid-template-columns:repeat('+L+',1fr)">';
+  for(let c=0;c<L;c++){let ch='',cl='';if(r<rows.length){ch=rows[r].g[c];cl=rows[r].res[c]}else if(r===rows.length&&!GG.over){ch=cur[c]||'';if(ch)cl='fill'}
+   h+=`<div class="mt ${cl}">${esc(disp(ch))}</div>`}h+='</div>'}
+ $('stage').innerHTML=h+'</div>';
+ $('info').textContent=`${rows.length} of ${O.guesses} guesses used`;
+ $('hints').innerHTML=msg?`<span>${esc(msg)}</span>`:`<span>Find the ${L}-character equation. It has one "=".</span>`;
+ const keys=['1','2','3','4','5','6','7','8','9','0','+','-','*','/','='];
+ $('keys').innerHTML=keys.map(k=>`<button data-k="${k}" class="${keyState[k]||''}">${disp(k)}</button>`).join('')+'<button data-k="back" class="wide">⌫</button><button data-k="enter" class="wide go">Enter</button>'}
+function press(k){if(GG.over)return;
+ if(k==='back'){cur=cur.slice(0,-1);msg=''}
+ else if(k==='enter'){if(cur.length!==L){msg=`Needs ${L} characters.`;return render()}
+  if(!validEq(cur)){msg='That is not a true equation.';return render()}
+  GG.startTimer();const res=score(cur,T);rows.push({g:cur,res});
+  [...cur].forEach((c,i)=>{const o={good:3,close:2,bad:1};if(!keyState[c]||o[res[i]]>o[keyState[c]])keyState[c]=res[i]});
+  const win=cur===T;cur='';msg='';render();
+  if(win)return GG.finish(true);if(rows.length>=O.guesses)return GG.finish(false);return}
+ else if(cur.length<L){cur+=k;msg='';GG.startTimer()}
+ render()}
+document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||document.querySelector('dialog[open]'))return;
+ if(/^[0-9+\-*\/=]$/.test(e.key))press(e.key);else if(e.key==='x'||e.key==='X')press('*');else if(e.key==='Backspace')press('back');else if(e.key==='Enter'&&!/BUTTON/.test(e.target.tagName))press('enter')});
+$('keys').addEventListener('click',e=>{const b=e.target.closest('button');if(b)press(b.dataset.k)});
+CFG.onOver=()=>render();
+GG.init();
+
+</script></body></html>
